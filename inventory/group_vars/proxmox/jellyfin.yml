@@ -10,10 +10,7 @@ jellyfin_swap: 512
 jellyfin_cores: 4
 
 jellyfin_bridge: "vmbr0"
-jellyfin_ip: "192.168.178.10"
-jellyfin_gateway: "192.168.178.1"
 jellyfin_netmask: "24"
-jellyfin_nameserver: "192.168.178.2"
 
 jellyfin_igpu_passthrough: true
 # Device IDs for Intel iGPU (card0 = 226:0, renderD128 = 226:128)

@@ -54,8 +54,8 @@ secret_reverse_proxy_auth_basic_users:
 |----------|---------|-------------|
 | `reverse_proxy_vmid` | `103` | Proxmox VMID |
 | `reverse_proxy_hostname` | `reverse-proxy` | Container hostname |
-| `reverse_proxy_ip` | `192.168.178.4` | Static IP address |
-| `reverse_proxy_gateway` | `192.168.178.1` | Network gateway |
+| `reverse_proxy_ip` | `192.168.47.12` | Static IP address |
+| `reverse_proxy_gateway` | `192.168.47.1` | Network gateway |
 | `reverse_proxy_memory` | `512` | Memory in MB |
 | `reverse_proxy_cores` | `2` | CPU cores |
 | `reverse_proxy_disk_size` | `8` | Disk size in GB |
@@ -81,17 +81,17 @@ Configure services to proxy:
 reverse_proxy_backends:
   - name: "homeassistant"
     subdomain: "ha"
-    backend_host: "192.168.178.3"
+    backend_host: "192.168.47.13"
     backend_port: 8123
     websocket: true
   - name: "adguard"
     subdomain: "adguard"
-    backend_host: "192.168.178.2"
+    backend_host: "192.168.47.11"
     backend_port: 3000
     websocket: false
   - name: "registry"
     subdomain: "registry"
-    backend_host: "192.168.178.13"
+    backend_host: "192.168.47.14"
     backend_port: 5000
     websocket: false
     internal_only: false

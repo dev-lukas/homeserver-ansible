@@ -1,0 +1,26 @@
+---
+# Single source of truth for LAN addressing. Roles and playbooks reference these
+# variables; no other file should contain a 192.168.47.x literal.
+#
+#   .1        UniFi gateway
+#   .2-.9     UniFi gear (APs, switches)
+#   .10-.19   Proxmox + its guests, ordered by importance
+#   .20-.39   spare for future VMs/LXCs
+#   .40-.49   other physical infrastructure (backup server = .40)
+#   .100+     DHCP pool
+# IoT/ESPHome devices live in their own VLAN, not in this subnet.
+internal_subnet: "192.168.47.0/24"
+lan_gateway: "192.168.47.1"
+lan_nameserver: "{{ adguard_ip }}"
+
+proxmox_ip: "{{ ansible_host }}"   # .10, set in inventory/hosts.yml
+adguard_ip: "192.168.47.11"        # LXC 100
+reverse_proxy_ip: "192.168.47.12"  # LXC 103
+haos_ip: "192.168.47.13"           # VM 101; must also be set inside HAOS itself
+registry_lxc_ip: "192.168.47.14"   # LXC 106
+apps_lxc_ip: "192.168.47.15"       # LXC 102
+jellyfin_ip: "192.168.47.16"       # LXC 105
+media_lxc_ip: "192.168.47.17"      # LXC 104
+dev_vm_ip: "192.168.47.18"         # VM 107 (on-demand)
+ci_runner_ip: "192.168.47.19"      # VM 108 (on-demand)
+backup_server_ip: "192.168.47.40"  # physical PBS box, not managed here yet

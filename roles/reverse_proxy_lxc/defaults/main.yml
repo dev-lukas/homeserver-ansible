@@ -9,10 +9,9 @@ reverse_proxy_swap: 256
 reverse_proxy_cores: 2
 
 reverse_proxy_bridge: "vmbr0"
-reverse_proxy_ip: "192.168.178.4"
-reverse_proxy_gateway: "192.168.178.1"
+reverse_proxy_gateway: "{{ lan_gateway }}"
 reverse_proxy_netmask: "24"
-reverse_proxy_internal_subnet: "192.168.178.0/24"
+reverse_proxy_internal_subnet: "{{ internal_subnet }}"
 
 reverse_proxy_http_port: 80
 reverse_proxy_https_port: 443

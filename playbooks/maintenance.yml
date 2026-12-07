@@ -348,7 +348,7 @@
   gather_facts: false
   tags: [apps_lxc, local_services, immich, maintenance]
   vars:
-    apps_ip: "192.168.178.15"
+    apps_ip: "{{ apps_lxc_ip }}"
     stacks_dir: "/opt/stacks"
     ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
     immich_web_port: 2283
@@ -417,7 +417,7 @@
   gather_facts: false
   tags: [media_services, maintenance]
   vars:
-    media_services_ip: "{{ hostvars['proxmox-root']['media_services_ip'] | default('192.168.178.11') }}"
+    media_services_ip: "{{ media_lxc_ip }}"
     stacks_dir: "/opt/stacks"
     ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
     # Stacks that have their own network
@@ -493,7 +493,6 @@
   gather_facts: false
   tags: [dev_vm, maintenance]
   vars:
-    dev_vm_ip: "{{ hostvars['proxmox-root']['dev_vm_ip'] | default('192.168.178.12') }}"
     ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 
   tasks:
@@ -525,7 +524,6 @@
   gather_facts: false
   tags: [ci_runner, maintenance]
   vars:
-    ci_runner_ip: "{{ hostvars['proxmox-root']['ci_runner_ip'] | default('192.168.178.13') }}"
     ci_runner_vmid: "{{ hostvars['proxmox-root']['ci_runner_vmid'] | default(108) }}"
     ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 

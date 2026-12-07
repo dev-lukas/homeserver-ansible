@@ -24,7 +24,7 @@
 
       [RULES]
       # SSH access (LAN only)
-      IN ACCEPT -p tcp -dport {{ registry_lxc_ssh_port }} -source 192.168.178.0/24 -log nolog
+      IN ACCEPT -p tcp -dport {{ registry_lxc_ssh_port }} -source {{ internal_subnet }} -log nolog
       # Registry API: reverse proxy only
       {% for src in registry_lxc_allowed_5000_sources %}
       IN ACCEPT -p tcp -dport {{ registry_lxc_port }} -source {{ src }} -log nolog

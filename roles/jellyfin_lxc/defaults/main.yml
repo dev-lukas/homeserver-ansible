@@ -10,10 +10,9 @@ jellyfin_swap: 512
 jellyfin_cores: 4
 
 jellyfin_bridge: "vmbr0"
-jellyfin_ip: "192.168.178.10"
-jellyfin_gateway: "192.168.178.1"
+jellyfin_gateway: "{{ lan_gateway }}"
 jellyfin_netmask: "24"
-jellyfin_nameserver: "192.168.178.2"
+jellyfin_nameserver: "{{ lan_nameserver }}"
 
 jellyfin_igpu_passthrough: true
 jellyfin_igpu_gid: 44
@@ -28,4 +27,4 @@ jellyfin_unprivileged: true
 jellyfin_nesting: true
 
 jellyfin_ssh_port: 22
-jellyfin_internal_subnet: "192.168.178.0/24"
+jellyfin_internal_subnet: "{{ internal_subnet }}"

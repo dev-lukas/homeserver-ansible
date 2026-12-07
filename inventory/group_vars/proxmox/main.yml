@@ -1,5 +1,4 @@
 ---
-internal_subnet: "192.168.178.0/24"
 
 powertop_auto_tune: true
 # Kernel-native NIC ASPM; needs the hidden BIOS "Native ASPM" = Enabled

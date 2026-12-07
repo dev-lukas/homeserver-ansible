@@ -3,11 +3,10 @@
 # bind-mounts the ZFS array directly, no NFS.
 apps_lxc_vmid: 102
 apps_lxc_hostname: local-services
-apps_lxc_ip: "192.168.178.15"
 apps_lxc_netmask: "24"
-apps_lxc_gateway: "192.168.178.1"
+apps_lxc_gateway: "{{ lan_gateway }}"
 apps_lxc_bridge: "vmbr0"
-apps_lxc_nameserver: "192.168.178.2"
+apps_lxc_nameserver: "{{ lan_nameserver }}"
 
 apps_lxc_template: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
 apps_lxc_template_download: "debian-13-standard_13.1-2_amd64.tar.zst"
@@ -75,9 +74,9 @@ paperless_admin_user: "admin"
 # Scan-to-SMB drop share for the Paperless consume folder (LAN only).
 samba_scan_share: "scans"
 samba_scan_user: "scanner"
-samba_allowed_subnet: "192.168.178.0/24"
+samba_allowed_subnet: "{{ internal_subnet }}"
 
-homepage_proxmox_ip: "192.168.178.56"
+homepage_proxmox_ip: "{{ proxmox_ip }}"
 homepage_storage_mounts:
   - name: "Mediapool"
     mount: "/mediapool"

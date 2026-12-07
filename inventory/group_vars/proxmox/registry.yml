@@ -2,7 +2,6 @@
 # Registry LXC: HTTPS + htpasswd on :5000, reachable only from the reverse proxy
 # at https://registry.lukas-roth.dev. Data bind-mounted from mediapool/registry.
 registry_lxc_vmid: 106
-registry_lxc_ip: "192.168.178.14"
 
 registry_lxc_memory: 512
 registry_lxc_cores: 2

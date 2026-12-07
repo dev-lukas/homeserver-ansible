@@ -7,7 +7,4 @@ ci_runner_memory: 16384
 ci_runner_cores: 8
 ci_runner_disk_size: "128"
 
-ci_runner_ip: "192.168.178.13"
-ci_runner_gateway: "192.168.178.1"
 ci_runner_netmask: "24"
-ci_runner_nameserver: "192.168.178.2"

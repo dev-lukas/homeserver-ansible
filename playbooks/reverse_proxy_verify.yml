@@ -16,7 +16,7 @@
     reverse_proxy_http_port: "{{ hostvars['proxmox-root']['reverse_proxy_http_port'] | default(80) }}"
     reverse_proxy_https_port: "{{ hostvars['proxmox-root']['reverse_proxy_https_port'] | default(443) }}"
     reverse_proxy_ssh_port: "{{ hostvars['proxmox-root']['reverse_proxy_ssh_port'] | default(22) }}"
-    reverse_proxy_internal_subnet: "{{ hostvars['proxmox-root']['reverse_proxy_internal_subnet'] | default('192.168.178.0/24') }}"
+    reverse_proxy_internal_subnet: "{{ internal_subnet }}"
     reverse_proxy_backends: "{{ hostvars['proxmox-root']['reverse_proxy_backends'] | default([]) }}"
 
   tasks:

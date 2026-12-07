@@ -13,7 +13,7 @@ the host:
 input_boolean.dev_vm  --(automation)-->  rest_command  --HTTPS-->  Proxmox API
         ^                                                    /vms/107 status/start
         |                                                    /vms/107 status/shutdown
-        +---(automation)--- binary_sensor.dev_vm_erreichbar (ping 192.168.178.12)
+        +---(automation)--- binary_sensor.dev_vm_erreichbar (ping 192.168.47.18)
 ```
 
 - **`input_boolean.dev_vm`** is the intent (the switch you flip).
@@ -67,7 +67,7 @@ ansible-playbook playbooks/proxmox.yml --tags ha_vm_control
 ```yaml
 rest_command:
   dev_vm_start:
-    url: "https://192.168.178.56:8006/api2/json/nodes/pve/qemu/107/status/start"
+    url: "https://192.168.47.10:8006/api2/json/nodes/pve/qemu/107/status/start"
     method: post
     headers:
       Authorization: !secret pve_dev_vm_token
@@ -75,7 +75,7 @@ rest_command:
     verify_ssl: false
 
   dev_vm_shutdown:
-    url: "https://192.168.178.56:8006/api2/json/nodes/pve/qemu/107/status/shutdown"
+    url: "https://192.168.47.10:8006/api2/json/nodes/pve/qemu/107/status/shutdown"
     method: post
     headers:
       Authorization: !secret pve_dev_vm_token

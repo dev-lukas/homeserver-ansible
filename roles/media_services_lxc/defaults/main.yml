@@ -3,11 +3,10 @@
 # and a /dev/net/tun passthrough for the gluetun VPN.
 media_lxc_vmid: 104
 media_lxc_hostname: "media-services"
-media_lxc_ip: "192.168.178.11"
 media_lxc_netmask: "24"
-media_lxc_gateway: "192.168.178.1"
+media_lxc_gateway: "{{ lan_gateway }}"
 media_lxc_bridge: "vmbr0"
-media_lxc_nameserver: "192.168.178.2"
+media_lxc_nameserver: "{{ lan_nameserver }}"
 
 media_lxc_template: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
 media_lxc_template_download: "debian-13-standard_13.1-2_amd64.tar.zst"
@@ -28,7 +27,7 @@ media_lxc_media_source: "/mediapool/media"
 media_lxc_media_mp: "/media"
 
 # umlautadaptarr's compose reaches sonarr/radarr through this, so keep it current.
-media_services_ip: "192.168.178.11"
+media_services_ip: "{{ media_lxc_ip }}"
 media_services_ssh_port: 22
 
 media_services_stacks_dir: "/opt/stacks"

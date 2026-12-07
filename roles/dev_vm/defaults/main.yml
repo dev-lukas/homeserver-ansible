@@ -12,10 +12,9 @@ dev_vm_cloud_image_url: "https://cloud.debian.org/images/cloud/trixie/latest/deb
 dev_vm_cloud_image_path: "/var/lib/vz/template/iso/debian-13-generic-amd64.qcow2"
 
 dev_vm_bridge: "vmbr0"
-dev_vm_ip: "192.168.178.12"
-dev_vm_gateway: "192.168.178.1"
+dev_vm_gateway: "{{ lan_gateway }}"
 dev_vm_netmask: "24"
-dev_vm_nameserver: "192.168.178.2"
+dev_vm_nameserver: "{{ lan_nameserver }}"
 
 dev_vm_swap_size: "8G"
 dev_vm_swappiness: 10

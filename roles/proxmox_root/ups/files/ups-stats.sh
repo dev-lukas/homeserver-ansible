@@ -3,7 +3,7 @@
 
 set -e
 
-REMOTE_HOST="${1:-192.168.178.15}"
+REMOTE_HOST="${1:-192.168.47.15}"
 REMOTE_PATH="${2:-/opt/stacks/homepage/api/ups.json}"
 UPS_NAME="${3:-eaton}"
 SSH_KEY="/root/.ssh/id_rsa"

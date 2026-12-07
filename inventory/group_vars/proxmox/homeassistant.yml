@@ -7,9 +7,7 @@ haos_memory: 2048
 haos_cores: 2
 haos_disk_size: "32G"
 
-# The IP must also be set inside HAOS itself after first boot.
-haos_ip: "192.168.178.3"
-haos_gateway: "192.168.178.1"
+# haos_ip lives in network.yml; it must also be set inside HAOS itself.
 haos_netmask: "24"
 
 # Storage pool (must match your Proxmox storage)

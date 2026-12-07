@@ -14,8 +14,7 @@ haos_disk_size: "32G"
 haos_cpu_type: "host"
 
 haos_bridge: "vmbr0"
-haos_ip: "192.168.178.3"
-haos_gateway: "192.168.178.1"
+haos_gateway: "{{ lan_gateway }}"
 haos_netmask: "24"
 haos_mac: ""  # Leave empty for auto-generated, or specify like "AA:BB:CC:DD:EE:FF"
 

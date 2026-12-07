@@ -9,8 +9,6 @@ adguard_swap: 128
 adguard_cores: 1
 
 adguard_bridge: "vmbr0"
-adguard_ip: "192.168.178.2"
-adguard_gateway: "192.168.178.1"
 adguard_netmask: "24"
 
 adguard_ip6: "fd14:223c:aaf9::be24:11ff:febf:5e89"

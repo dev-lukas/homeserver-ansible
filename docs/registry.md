@@ -1,7 +1,7 @@
 # Container registry (LXC 106)
 
 `registry.lukas-roth.dev` is served by the always-on `registry_lxc` container
-(VMID 106, 192.168.178.14). It replaced the registry that used to live inside
+(VMID 106, 192.168.47.14). It replaced the registry that used to live inside
 the on-demand CI runner VM, so image pulls (production VPS, CI integration
 jobs) no longer depend on the CI VM being awake.
 

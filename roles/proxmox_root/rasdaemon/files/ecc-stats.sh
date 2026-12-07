@@ -3,7 +3,7 @@
 
 set -e
 
-REMOTE_HOST="${1:-192.168.178.5}"
+REMOTE_HOST="${1:-192.168.47.15}"
 REMOTE_PATH="${2:-/opt/stacks/homepage/api/ecc.json}"
 SSH_KEY="/root/.ssh/id_rsa"
 
