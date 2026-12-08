@@ -12,6 +12,10 @@ reverse_proxy_bridge: "vmbr0"
 reverse_proxy_gateway: "{{ lan_gateway }}"
 reverse_proxy_netmask: "24"
 reverse_proxy_internal_subnet: "{{ internal_subnet }}"
+# Sources allowed to reach internal_only vhosts (LAN + WireGuard clients).
+reverse_proxy_internal_only_subnets:
+  - "{{ internal_subnet }}"
+  - "{{ vpn_subnet }}"
 
 reverse_proxy_http_port: 80
 reverse_proxy_https_port: 443

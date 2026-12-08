@@ -17,6 +17,7 @@
     reverse_proxy_https_port: "{{ hostvars['proxmox-root']['reverse_proxy_https_port'] | default(443) }}"
     reverse_proxy_ssh_port: "{{ hostvars['proxmox-root']['reverse_proxy_ssh_port'] | default(22) }}"
     reverse_proxy_internal_subnet: "{{ internal_subnet }}"
+    reverse_proxy_internal_only_subnets: ["{{ internal_subnet }}", "{{ vpn_subnet }}"]
     reverse_proxy_backends: "{{ hostvars['proxmox-root']['reverse_proxy_backends'] | default([]) }}"
 
   tasks:
@@ -171,6 +172,12 @@
         success_msg: "Vhost file present for backend: {{ item.item.name }}"
       loop: "{{ backend_vhost_files.results }}"
       when: reverse_proxy_backends | length > 0
+
+    - name: Verify internal-only snippet allows every internal subnet
+      ansible.builtin.command:
+        cmd: "pct exec {{ reverse_proxy_vmid }} -- grep -qx 'allow {{ item }};' /etc/nginx/snippets/internal-only.conf"
+      loop: "{{ reverse_proxy_internal_only_subnets }}"
+      changed_when: false
 
     - name: Verify internal-only backends are protected by internal-only snippet
       ansible.builtin.command:

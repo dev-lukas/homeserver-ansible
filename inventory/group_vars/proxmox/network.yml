@@ -10,6 +10,8 @@
 #   .100+     DHCP pool
 # IoT/ESPHome devices live in their own VLAN, not in this subnet.
 internal_subnet: "192.168.47.0/24"
+# UniFi WireGuard server client pool (routed, not NATed, so clients keep these IPs).
+vpn_subnet: "192.168.51.0/24"
 lan_gateway: "192.168.47.1"
 lan_nameserver: "{{ adguard_ip }}"
 
