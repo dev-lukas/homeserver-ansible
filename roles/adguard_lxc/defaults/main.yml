@@ -4,8 +4,8 @@ adguard_hostname: "adguard"
 adguard_template: "local:vztmpl/alpine-3.22-default_20250617_amd64.tar.xz"
 adguard_storage: "vmpool"
 adguard_disk_size: "2"
-adguard_memory: 256
-adguard_swap: 128
+adguard_memory: 1024
+adguard_swap: 256
 adguard_cores: 1
 
 adguard_bridge: "vmbr0"
