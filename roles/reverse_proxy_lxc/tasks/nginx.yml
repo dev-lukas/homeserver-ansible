@@ -142,6 +142,14 @@
           log_format crowdsec '"'"'\$remote_addr - \$remote_user [\$time_local] "\$request" '"'"'
                           '"'"'\$status \$body_bytes_sent "\$http_referer" "\$http_user_agent"'"'"';
 
+          # External (mTLS) vhosts also record who presented which certificate.
+          log_format json_mtls escape=json
+          '"'"'{"time":"\$time_iso8601","remote_addr":"\$remote_addr",'"'"'
+          '"'"'"request":"\$request","status":\$status,"body_bytes_sent":\$body_bytes_sent,'"'"'
+          '"'"'"request_time":\$request_time,"http_user_agent":"\$http_user_agent",'"'"'
+          '"'"'"country":"\$geoip2_data_country_code","client_verify":"\$ssl_client_verify",'"'"'
+          '"'"'"client_dn":"\$ssl_client_s_dn"}'"'"';
+
           access_log /var/log/nginx/access.log json_combined;
           access_log /var/log/nginx/access.crowdsec.log crowdsec;
 
@@ -244,7 +252,7 @@
       proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
       proxy_set_header X-Forwarded-Proto \$scheme;
       proxy_set_header X-Forwarded-Host \$host;
-      proxy_set_header X-Forwarded-Port \$server_port;
+      proxy_set_header X-Forwarded-Port 443;
       proxy_connect_timeout 60s;
       proxy_send_timeout 60s;
       proxy_read_timeout 60s;
@@ -300,6 +308,15 @@
 
           # Return 444 for any unmatched requests
           return 444;
+      }
+
+      # External listener (WAN 443 is forwarded here): only vhosts with an
+      # external block answer; any other SNI never completes a handshake.
+      server {
+          listen {{ reverse_proxy_external_port }} ssl default_server;
+          listen [::]:{{ reverse_proxy_external_port }} ssl default_server;
+          server_name _;
+          ssl_reject_handshake on;
       }
       EOF'
   changed_when: false

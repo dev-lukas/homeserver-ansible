@@ -138,7 +138,11 @@
 
       echo ""
       echo "=== Timer Status ==="
-      systemctl list-timers --no-pager | grep -E "(certbot|geoip|crowdsec)"
+      systemctl list-timers --no-pager | grep -E "(certbot|geoip|crowdsec|ddns)"
+
+      echo ""
+      echo "=== Dynamic DNS ==="
+      echo "Last published WAN IP: \$(cat /var/lib/hetzner-ddns/last_ip 2>/dev/null || echo unknown)"
 
       echo ""
       echo "=== SSL Certificate Status ==="

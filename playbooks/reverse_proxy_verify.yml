@@ -15,6 +15,9 @@
     reverse_proxy_domain: "{{ hostvars['proxmox-root']['reverse_proxy_domain'] | default('lukas-roth.dev') }}"
     reverse_proxy_http_port: "{{ hostvars['proxmox-root']['reverse_proxy_http_port'] | default(80) }}"
     reverse_proxy_https_port: "{{ hostvars['proxmox-root']['reverse_proxy_https_port'] | default(443) }}"
+    reverse_proxy_external_port: "{{ hostvars['proxmox-root']['reverse_proxy_external_port'] | default(8443) }}"
+    reverse_proxy_ddns_record: "{{ hostvars['proxmox-root']['reverse_proxy_ddns_record'] | default('gateway') }}"
+    reverse_proxy_external_backends: "{{ reverse_proxy_backends | selectattr('external', 'defined') | list }}"
     reverse_proxy_ssh_port: "{{ hostvars['proxmox-root']['reverse_proxy_ssh_port'] | default(22) }}"
     reverse_proxy_internal_subnet: "{{ internal_subnet }}"
     reverse_proxy_internal_only_subnets: ["{{ internal_subnet }}", "{{ vpn_subnet }}"]
@@ -74,6 +77,7 @@
         - certbot-renewal.timer
         - geoip-update.timer
         - crowdsec-update.timer
+        - hetzner-ddns.timer
       register: required_timers_enabled
       changed_when: false
       failed_when: false
@@ -94,6 +98,7 @@
         - certbot-renewal.timer
         - geoip-update.timer
         - crowdsec-update.timer
+        - hetzner-ddns.timer
       register: required_timers_active
       changed_when: false
       failed_when: false
@@ -142,8 +147,13 @@
         cmd: |
           set -e
           grep -q '^policy_in: DROP$' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
-          grep -q 'IN ACCEPT -p tcp -dport {{ reverse_proxy_http_port }}' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
-          grep -q 'IN ACCEPT -p tcp -dport {{ reverse_proxy_https_port }}' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
+          {% for subnet in reverse_proxy_internal_only_subnets %}
+          grep -q '^IN ACCEPT -p tcp -dport {{ reverse_proxy_http_port }} -source {{ subnet }} ' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
+          grep -q '^IN ACCEPT -p tcp -dport {{ reverse_proxy_https_port }} -source {{ subnet }} ' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
+          {% endfor %}
+          # 80/443 must not be open to the internet; only the external port is.
+          if grep -Eq '^IN ACCEPT -p tcp -dport ({{ reverse_proxy_http_port }}|{{ reverse_proxy_https_port }}) -log' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw; then exit 1; fi
+          grep -q '^IN ACCEPT -p tcp -dport {{ reverse_proxy_external_port }} -log' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
           grep -q 'IN ACCEPT -p tcp -dport {{ reverse_proxy_ssh_port }} -source {{ reverse_proxy_internal_subnet }}' /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw
       register: firewall_rules_check
       changed_when: false
@@ -179,37 +189,75 @@
       loop: "{{ reverse_proxy_internal_only_subnets }}"
       changed_when: false
 
-    - name: Verify internal-only backends are protected by internal-only snippet
-      ansible.builtin.command:
-        cmd: "pct exec {{ reverse_proxy_vmid }} -- grep -q 'include /etc/nginx/snippets/internal-only.conf;' /etc/nginx/sites-available/{{ item.name }}.conf"
-      loop: "{{ reverse_proxy_backends | selectattr('internal_only', 'defined') | selectattr('internal_only') | list }}"
-      register: internal_only_checks
+    - name: Verify every backend's internal vhost is LAN/VPN only
+      ansible.builtin.shell:
+        cmd: >
+          test "$(pct exec {{ reverse_proxy_vmid }} -- grep -c 'include /etc/nginx/snippets/internal-only.conf;'
+          /etc/nginx/sites-available/{{ item.name }}.conf)" -eq 2
+      loop: "{{ reverse_proxy_backends }}"
+      loop_control:
+        label: "{{ item.name }}"
       changed_when: false
-      failed_when: false
 
-    - name: Assert internal-only snippet is applied
-      ansible.builtin.assert:
-        that:
-          - item.rc == 0
-        fail_msg: "internal_only backend missing protection: {{ item.item.name }}"
-        success_msg: "internal_only protection set for backend: {{ item.item.name }}"
-      loop: "{{ internal_only_checks.results | default([]) }}"
-
-    - name: Verify external backends are protected by geo-block snippet
-      ansible.builtin.command:
-        cmd: "pct exec {{ reverse_proxy_vmid }} -- grep -q 'include /etc/nginx/snippets/geo-block.conf;' /etc/nginx/sites-available/{{ item.name }}.conf"
-      loop: "{{ reverse_proxy_backends | rejectattr('internal_only', 'defined') | list + (reverse_proxy_backends | selectattr('internal_only', 'defined') | rejectattr('internal_only') | list) }}"
-      register: external_backend_checks
+    - name: Verify only external backends listen on the internet-facing port
+      ansible.builtin.shell:
+        cmd: >
+          pct exec {{ reverse_proxy_vmid }} -- grep -q 'listen {{ reverse_proxy_external_port }} ssl;'
+          /etc/nginx/sites-available/{{ item.name }}.conf
+      loop: "{{ reverse_proxy_backends }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: external_listen_checks
       changed_when: false
-      failed_when: false
+      failed_when: (external_listen_checks.rc == 0) != (item.external is defined)
 
-    - name: Assert geo-block snippet is applied to external backends
-      ansible.builtin.assert:
-        that:
-          - item.rc == 0
-        fail_msg: "External backend missing geo-block protection: {{ item.item.name }}"
-        success_msg: "Geo-block protection set for backend: {{ item.item.name }}"
-      loop: "{{ external_backend_checks.results | default([]) }}"
+    - name: Verify external vhosts enforce geo-block and client certificates
+      ansible.builtin.command:
+        cmd: "pct exec {{ reverse_proxy_vmid }} -- grep -q '{{ item.1 }}' /etc/nginx/sites-available/{{ item.0.name }}.conf"
+      loop: "{{ reverse_proxy_external_backends | product(external_vhost_directives) | list }}"
+      loop_control:
+        label: "{{ item.0.name }}: {{ item.1 }}"
+      vars:
+        external_vhost_directives:
+          - "include /etc/nginx/snippets/geo-block.conf;"
+          - "ssl_verify_client optional;"
+          - "if (\\$ssl_client_verify != SUCCESS)"
+          - "_ok = 0)"
+      changed_when: false
+
+    - name: Verify external vhosts refuse requests without a client certificate
+      ansible.builtin.command:
+        cmd: >
+          pct exec {{ reverse_proxy_vmid }} -- curl -ks -o /dev/null -w '%{http_code}'
+          --resolve {{ item.subdomain }}.{{ reverse_proxy_domain }}:{{ reverse_proxy_external_port }}:127.0.0.1
+          https://{{ item.subdomain }}.{{ reverse_proxy_domain }}:{{ reverse_proxy_external_port }}/
+      loop: "{{ reverse_proxy_external_backends }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: external_nocert_checks
+      changed_when: false
+      failed_when: external_nocert_checks.stdout != '403'
+
+    - name: Verify internal-only vhosts do not exist on the external port
+      ansible.builtin.command:
+        cmd: >
+          pct exec {{ reverse_proxy_vmid }} -- curl -ks -o /dev/null
+          --resolve {{ item.subdomain }}.{{ reverse_proxy_domain }}:{{ reverse_proxy_external_port }}:127.0.0.1
+          https://{{ item.subdomain }}.{{ reverse_proxy_domain }}:{{ reverse_proxy_external_port }}/
+      loop: "{{ reverse_proxy_backends | rejectattr('external', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: external_absent_checks
+      changed_when: false
+      # curl exit 35 = TLS handshake rejected (ssl_reject_handshake).
+      failed_when: external_absent_checks.rc != 35
+
+    - name: Verify the DDNS record matches the last published WAN address
+      ansible.builtin.shell:
+        cmd: >
+          pct exec {{ reverse_proxy_vmid }} -- bash -c
+          'test "$(cat /var/lib/hetzner-ddns/last_ip)" = "$(dig +short A {{ reverse_proxy_ddns_record }}.{{ reverse_proxy_domain }} @ns1.your-server.de)"'
+      changed_when: false
 
     - name: Verify HTTPS virtual hosts answer local health endpoint
       ansible.builtin.command:
@@ -253,25 +301,25 @@
       loop: "{{ backend_tcp_checks.results }}"
       when: reverse_proxy_backends | length > 0
 
-    - name: Check reverse proxy response headers on public service
+    - name: Check reverse proxy response headers
       ansible.builtin.command:
         cmd: >
           pct exec {{ reverse_proxy_vmid }} -- curl -kIs
-          --resolve watch.{{ reverse_proxy_domain }}:443:127.0.0.1
-          https://watch.{{ reverse_proxy_domain }}/
+          --resolve {{ reverse_proxy_backends[0].subdomain }}.{{ reverse_proxy_domain }}:443:127.0.0.1
+          https://{{ reverse_proxy_backends[0].subdomain }}.{{ reverse_proxy_domain }}/
       register: watch_headers
       changed_when: false
       failed_when: false
 
-    - name: Assert important security headers are present on public service
+    - name: Assert important security headers are present
       ansible.builtin.assert:
         that:
           - watch_headers.rc == 0
           - "'x-frame-options:' in (watch_headers.stdout | lower)"
           - "'x-content-type-options:' in (watch_headers.stdout | lower)"
           - "'referrer-policy:' in (watch_headers.stdout | lower)"
-        fail_msg: "Public endpoint does not expose expected security headers"
-        success_msg: "Public endpoint exposes expected security headers"
+        fail_msg: "Proxy does not send the expected security headers"
+        success_msg: "Proxy sends the expected security headers"
 
     - name: Display verification summary
       ansible.builtin.debug:
@@ -284,6 +332,7 @@
           - Certbot/GeoIP/CrowdSec timer state
           - TLS certificate file presence
           - Proxmox firewall policy/rules
-          - Backend vhost access-policy snippets
+          - Internal vhosts LAN/VPN only; external vhosts geo-block + mTLS
+          - Dynamic DNS record
           - HTTPS vhost health endpoints
           - Backend network reachability

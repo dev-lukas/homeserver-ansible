@@ -1,0 +1,32 @@
+---
+# Client-certificate (mTLS) access to the reverse proxy's external vhosts.
+# Only public data lives here: the CA certificate and SHA-1 fingerprints of the
+# issued client certificates. Issue with scripts/mtls.sh; the CA key and the
+# .p12 bundles are kept in Proton Pass. Revoke a device by deleting its line.
+reverse_proxy_mtls_ca_cert: |
+  -----BEGIN CERTIFICATE-----
+  MIIBpTCCAUygAwIBAgIUOCI0GeUDYVaWR9FLut0JXLC5C3IwCgYIKoZIzj0EAwIw
+  HzEdMBsGA1UEAwwUaG9tZXNlcnZlciBjbGllbnQgQ0EwHhcNMjYxMjE1MTQzMjQx
+  WhcNMzYxMjEyMTQzMjQxWjAfMR0wGwYDVQQDDBRob21lc2VydmVyIGNsaWVudCBD
+  QTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABGfsl4XWfkk+0lXUbX3d0S8ADEzL
+  zQ+nBlqfViETyW1TRCfkJaXsZPzPPmYTuzMlXAyRSsGDFa4ctLJIA/WEcPGjZjBk
+  MB0GA1UdDgQWBBSGqgu+yBX9hglYL/WULJgunEWwsjAfBgNVHSMEGDAWgBSGqgu+
+  yBX9hglYL/WULJgunEWwsjASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQE
+  AwIBBjAKBggqhkjOPQQDAgNHADBEAiAssIB1JR/t/EtTncEWK5y4Dt+bWvH3BNSi
+  DwiYBFstzQIgGLGPDy8cWs+HkFgE6tLduS+MQCnSNtEWhP/O1PY6INY=
+  -----END CERTIFICATE-----
+
+reverse_proxy_mtls_clients:
+  anica-findx9: "6e1da687f02173786830958fb4d783c026eab76e"  # expires Dec 14 14:32:41 2029 GMT
+  firephenix-vps: "b22de92db5f90c8f17280403ed56b236532be789"  # expires Dec 14 14:32:41 2029 GMT
+  lukas-findx9pro: "4aaa955982b94158602eb227aab320be3aa40a0e"  # expires Dec 14 14:32:41 2029 GMT
+
+# Devices allowed on the personal vhosts (Home Assistant, Immich).
+reverse_proxy_mtls_phone_clients:
+  - "lukas-findx9pro"
+  - "anica-findx9"
+
+# FirePhenix production VPS; the only off-site registry client.
+firephenix_vps_sources:
+  - "49.12.212.46"
+  - "2a01:4f8:c013:598c::/64"

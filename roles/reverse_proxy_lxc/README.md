@@ -6,7 +6,10 @@ This Ansible role deploys a highly secure reverse proxy on a Proxmox LXC contain
 
 - **Debian 13 (Trixie)** LXC container on Proxmox VE
 - **Nginx Mainline** with HTTP/2 support
-- **GeoIP2 Blocking** - Restricts traffic to allowed countries (default: Germany only)
+- **Split listeners** - 443 for LAN/VPN, a separate internet-facing port for the few external vhosts
+- **mTLS** - external vhosts require a client certificate from a private CA
+- **GeoIP2 Blocking** - Restricts external traffic to allowed countries (default: Germany only)
+- **Dynamic DNS** - keeps a Hetzner A record on the WAN IPv4
 - **Let's Encrypt Wildcard SSL** via Hetzner DNS Challenge
 - **CrowdSec Security Engine** with Nginx Bouncer
 - **Unattended Upgrades** for automatic security patches
@@ -75,32 +78,33 @@ secret_reverse_proxy_auth_basic_users:
 
 ### Backend Services
 
-Configure services to proxy:
+Every backend is served on 443 for LAN + VPN. Adding `external:` also serves
+it on `reverse_proxy_external_port` (default `8443`, target of the router's
+WAN 443 forward) behind geo-block and a client certificate:
 
 ```yaml
 reverse_proxy_backends:
-  - name: "homeassistant"
+  - name: "adguard"            # LAN/VPN only
+    subdomain: "adguard"
+    backend_host: "192.168.47.11"
+    backend_port: 3000
+  - name: "homeassistant"      # also reachable from outside with a client cert
     subdomain: "ha"
     backend_host: "192.168.47.13"
     backend_port: 8123
     websocket: true
-  - name: "adguard"
-    subdomain: "adguard"
-    backend_host: "192.168.47.11"
-    backend_port: 3000
-    websocket: false
-  - name: "registry"
-    subdomain: "registry"
-    backend_host: "192.168.47.14"
-    backend_port: 5000
-    websocket: false
-    internal_only: false
-    auth_basic: true
-    auth_basic_realm: "Registry"
-    client_max_body_size: "0"
+    external:
+      clients: ["lukas-findx9pro"]        # names from reverse_proxy_mtls_clients
+      allow_sources: ["203.0.113.7"]      # optional extra source allowlist
 ```
 
-Generate an htpasswd entry with:
+`reverse_proxy_mtls_ca_cert` and `reverse_proxy_mtls_clients` (name → SHA-1
+fingerprint) come from `scripts/mtls.sh`. See `docs/remote-access.md` for the
+whole flow, DNS layout and phone setup.
+
+Other backend keys: `backend_protocol: https`, `auth_basic` (+
+`auth_basic_realm`, htpasswd from `secret_reverse_proxy_auth_basic_users`),
+`client_max_body_size`. Generate an htpasswd entry with:
 
 ```bash
 htpasswd -nbB registry 'your-password'
@@ -123,14 +127,14 @@ ansible-playbook playbooks/proxmox.yml --tags reverse_proxy -v
 ### Network Security
 
 - Proxmox firewall enabled with DROP policy
-- Only ports 80, 443, and 22 (internal only) allowed
+- 80/443 and 22 only from LAN/VPN; the external port from anywhere
 - SSH restricted to internal subnet
 
 ### GeoIP Blocking
 
-- All traffic from non-allowed countries returns 444 (silent drop)
+- External traffic from non-allowed countries returns 444 (silent drop)
 - GeoIP database auto-updates weekly
-- Applied globally before any server block processing
+- Applied to every server on the external port
 
 ### CrowdSec
 
@@ -163,6 +167,7 @@ ansible-playbook playbooks/proxmox.yml --tags reverse_proxy -v
 |-------|----------|---------|
 | `certbot-renewal.timer` | Twice daily | SSL certificate renewal |
 | `geoip-update.timer` | Weekly | GeoIP database update |
+| `hetzner-ddns.timer` | Every 2 min | WAN IPv4 → Hetzner DNS |
 | `crowdsec-update.timer` | Daily | CrowdSec hub update |
 | `maintenance-check.timer` | Daily 6:00 | Status check |
 

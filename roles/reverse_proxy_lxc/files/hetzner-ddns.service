@@ -1,0 +1,13 @@
+[Unit]
+Description=Update the Hetzner DNS record for the WAN IPv4
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hetzner-ddns.py
+StateDirectory=hetzner-ddns
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
