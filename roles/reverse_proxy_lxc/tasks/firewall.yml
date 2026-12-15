@@ -24,11 +24,14 @@
       log_level_out: nolog
 
       [RULES]
-      # HTTP - Allow from anywhere (for Let's Encrypt and normal traffic)
-      IN ACCEPT -p tcp -dport {{ reverse_proxy_http_port }} -log nolog
+      # HTTP/HTTPS - internal vhosts, LAN + VPN only
+      {% for subnet in reverse_proxy_internal_only_subnets %}
+      IN ACCEPT -p tcp -dport {{ reverse_proxy_http_port }} -source {{ subnet }} -log nolog
+      IN ACCEPT -p tcp -dport {{ reverse_proxy_https_port }} -source {{ subnet }} -log nolog
+      {% endfor %}
 
-      # HTTPS - Allow from anywhere
-      IN ACCEPT -p tcp -dport {{ reverse_proxy_https_port }} -log nolog
+      # External listener - the router forwards WAN 443 here (geo-block + mTLS in nginx)
+      IN ACCEPT -p tcp -dport {{ reverse_proxy_external_port }} -log nolog
 
       # SSH - Restrict to internal subnet only
       IN ACCEPT -p tcp -dport {{ reverse_proxy_ssh_port }} -source {{ reverse_proxy_internal_subnet }} -log nolog

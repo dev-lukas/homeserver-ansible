@@ -1,0 +1,109 @@
+---
+# Dynamic DNS for the WAN IPv4 plus the public CNAMEs of external backends.
+# Reuses the Hetzner token certbot already keeps in this container.
+
+- name: Render DDNS files on the host
+  ansible.builtin.copy:
+    dest: "/tmp/reverse_proxy_{{ item.name }}"
+    mode: "0600"
+    content: "{{ item.content }}"
+  loop:
+    - name: hetzner-ddns.py
+      content: "{{ lookup('ansible.builtin.file', 'hetzner-ddns.py') }}\n"
+    - name: hetzner-ddns.service
+      content: "{{ lookup('ansible.builtin.file', 'hetzner-ddns.service') }}\n"
+    - name: hetzner-ddns.timer
+      content: "{{ lookup('ansible.builtin.template', 'hetzner-ddns.timer.j2') }}"
+    - name: hetzner-ddns.json
+      content: "{{ reverse_proxy_ddns_config | to_nice_json }}\n"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    reverse_proxy_ddns_config:
+      api_url: "{{ reverse_proxy_hetzner_api_url }}"
+      zone: "{{ reverse_proxy_domain }}"
+      record: "{{ reverse_proxy_ddns_record }}"
+      ttl: "{{ reverse_proxy_ddns_ttl | int }}"
+      ip_services: "{{ reverse_proxy_ddns_ip_services }}"
+  changed_when: false
+
+- name: Deploy DDNS files into the container
+  ansible.builtin.command:
+    cmd: "pct push {{ reverse_proxy_vmid }} /tmp/reverse_proxy_{{ item.src }} {{ item.dest }} --perms {{ item.perms }}"
+  loop:
+    - { src: hetzner-ddns.py, dest: /usr/local/bin/hetzner-ddns.py, perms: 755 }
+    - { src: hetzner-ddns.service, dest: /etc/systemd/system/hetzner-ddns.service, perms: 644 }
+    - { src: hetzner-ddns.timer, dest: /etc/systemd/system/hetzner-ddns.timer, perms: 644 }
+    - { src: hetzner-ddns.json, dest: /etc/hetzner-ddns.json, perms: 644 }
+  changed_when: false
+
+- name: Remove rendered DDNS files from the host
+  ansible.builtin.file:
+    path: "/tmp/reverse_proxy_{{ item }}"
+    state: absent
+  loop: [hetzner-ddns.py, hetzner-ddns.service, hetzner-ddns.timer, hetzner-ddns.json]
+  changed_when: false
+
+- name: Enable the DDNS timer
+  ansible.builtin.command:
+    cmd: "pct exec {{ reverse_proxy_vmid }} -- bash -c 'systemctl daemon-reload && systemctl enable --now hetzner-ddns.timer'"
+  changed_when: false
+
+# Fails the play if the record cannot be set, before any CNAME points at it.
+- name: Run the DDNS update once
+  ansible.builtin.command:
+    cmd: "pct exec {{ reverse_proxy_vmid }} -- systemctl start hetzner-ddns.service"
+  changed_when: false
+
+- name: Read public CNAMEs of external backends
+  ansible.builtin.uri:
+    url: "{{ reverse_proxy_hetzner_api_url }}/zones/{{ reverse_proxy_domain }}/rrsets/{{ item.subdomain }}/CNAME"
+    headers:
+      Authorization: "Bearer {{ reverse_proxy_hetzner_api_token }}"
+    status_code: [200, 404]
+  loop: "{{ reverse_proxy_backends | selectattr('external', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.subdomain }}"
+  register: reverse_proxy_cname_state
+  no_log: true
+
+- name: Create public CNAMEs for external backends
+  ansible.builtin.uri:
+    url: "{{ reverse_proxy_hetzner_api_url }}/zones/{{ reverse_proxy_domain }}/rrsets"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ reverse_proxy_hetzner_api_token }}"
+    body_format: json
+    body:
+      name: "{{ item.item.subdomain }}"
+      type: CNAME
+      ttl: "{{ reverse_proxy_ddns_cname_ttl | int }}"
+      records:
+        - value: "{{ reverse_proxy_ddns_target }}"
+    status_code: 201
+  loop: "{{ reverse_proxy_cname_state.results }}"
+  loop_control:
+    label: "{{ item.item.subdomain }}"
+  when: item.status == 404
+  changed_when: true
+  no_log: true
+
+- name: Repoint public CNAMEs that drifted
+  ansible.builtin.uri:
+    url: "{{ reverse_proxy_hetzner_api_url }}/zones/{{ reverse_proxy_domain }}/rrsets/{{ item.item.subdomain }}/CNAME/actions/set_records"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ reverse_proxy_hetzner_api_token }}"
+    body_format: json
+    body:
+      records:
+        - value: "{{ reverse_proxy_ddns_target }}"
+    status_code: 201
+  loop: "{{ reverse_proxy_cname_state.results }}"
+  loop_control:
+    label: "{{ item.item.subdomain }}"
+  when:
+    - item.status == 200
+    - item.json.rrset.records | map(attribute='value') | list != [reverse_proxy_ddns_target]
+  changed_when: true
+  no_log: true

@@ -107,6 +107,10 @@
   ansible.builtin.include_tasks: backends.yml
   when: reverse_proxy_backends is defined and reverse_proxy_backends | length > 0
 
+- name: Configure dynamic DNS and public records
+  ansible.builtin.include_tasks: ddns.yml
+  when: reverse_proxy_ddns_enabled | bool
+
 - name: Configure Proxmox firewall for Reverse Proxy
   ansible.builtin.include_tasks: firewall.yml
   when: reverse_proxy_configure_firewall | default(true)

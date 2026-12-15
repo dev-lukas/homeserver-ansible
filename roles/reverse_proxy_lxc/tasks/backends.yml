@@ -21,6 +21,58 @@
       EOF'
   changed_when: false
 
+- name: Validate external backends require a known client certificate
+  ansible.builtin.assert:
+    that:
+      - reverse_proxy_mtls_ca_cert | trim | length > 0
+      - item.external.clients | default([]) | length > 0
+      - item.external.clients | default([]) | difference(reverse_proxy_mtls_clients.keys() | list) | length == 0
+    fail_msg: >-
+      Backend {{ item.name }} is external but has no mTLS clients, names a client
+      missing from reverse_proxy_mtls_clients, or the CA certificate is unset.
+    quiet: true
+  loop: "{{ reverse_proxy_backends | selectattr('external', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Render mTLS CA and per-backend fingerprint allowlists
+  ansible.builtin.copy:
+    dest: "/tmp/reverse_proxy_{{ item.name }}"
+    mode: "0600"
+    content: "{{ item.content }}"
+  loop:
+    - name: mtls-ca.pem
+      content: "{{ reverse_proxy_mtls_ca_cert | trim }}\n"
+    - name: mtls.conf
+      content: |
+        # Client certificates allowed per external backend - managed by Ansible.
+        {% for backend in reverse_proxy_backends | selectattr('external', 'defined') %}
+        map $ssl_client_fingerprint $mtls_{{ backend.name | replace('-', '_') }}_ok {
+            default 0;
+        {% for client in backend.external.clients %}
+            "{{ reverse_proxy_mtls_clients[client] | replace(':', '') | lower }}" 1;  # {{ client }}
+        {% endfor %}
+        }
+        {% endfor %}
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+
+- name: Deploy mTLS CA and fingerprint allowlists
+  ansible.builtin.command:
+    cmd: "pct push {{ reverse_proxy_vmid }} /tmp/reverse_proxy_{{ item.src }} {{ item.dest }} --perms 644"
+  loop:
+    - { src: mtls-ca.pem, dest: /etc/nginx/ssl/mtls-ca.pem }
+    - { src: mtls.conf, dest: /etc/nginx/conf.d/mtls.conf }
+  changed_when: false
+
+- name: Remove rendered mTLS files from the host
+  ansible.builtin.file:
+    path: "/tmp/reverse_proxy_{{ item }}"
+    state: absent
+  loop: [mtls-ca.pem, mtls.conf]
+  changed_when: false
+
 - name: Create basic-auth directory
   ansible.builtin.command:
     cmd: "pct exec {{ reverse_proxy_vmid }} -- install -d -m 0750 -o root -g www-data /etc/nginx/htpasswd"
@@ -56,7 +108,7 @@
     cmd: |
       pct exec {{ reverse_proxy_vmid }} -- bash -c 'cat > /etc/nginx/sites-available/{{ item.name }}.conf << VHOSTEOF
       # {{ item.subdomain }}.{{ reverse_proxy_domain }} - managed by Ansible.
-      # Access: {{ "internal only" if item.internal_only | default(false) else "external (with geo-blocking)" }}
+      # Access: LAN/VPN on 443{{ "; internet on " ~ reverse_proxy_external_port ~ " with geo-block + mTLS" if item.external is defined else "" }}
 
       # Upstream definition
       upstream {{ item.name }}_backend {
@@ -71,7 +123,7 @@
           server_name {{ item.subdomain }}.{{ reverse_proxy_domain }};
 
           # Access control
-          {{ "include /etc/nginx/snippets/internal-only.conf;" if item.internal_only | default(false) else "include /etc/nginx/snippets/geo-block.conf;" }}
+          include /etc/nginx/snippets/internal-only.conf;
 
           # ACME challenge location (always allowed)
           location /.well-known/acme-challenge/ {
@@ -85,7 +137,7 @@
           }
       }
 
-      # HTTPS server
+      # HTTPS server (LAN/VPN only)
       server {
           listen 443 ssl;
           listen [::]:443 ssl;
@@ -97,7 +149,7 @@
           include /etc/nginx/snippets/ssl-params.conf;
 
           # Access control
-          {{ "include /etc/nginx/snippets/internal-only.conf;" if item.internal_only | default(false) else "include /etc/nginx/snippets/geo-block.conf;" }}
+          include /etc/nginx/snippets/internal-only.conf;
 
           {{ 'auth_basic "' + (item.auth_basic_realm | default("Restricted")) + '";' if item.auth_basic | default(false) else '' }}
           {{ 'auth_basic_user_file /etc/nginx/htpasswd/' + item.name + ';' if item.auth_basic | default(false) else '' }}
@@ -125,6 +177,52 @@
               add_header Content-Type text/plain;
           }
       }
+      {% if item.external is defined %}
+
+      # Internet-facing server: the router forwards WAN 443 to this port.
+      server {
+          listen {{ reverse_proxy_external_port }} ssl;
+          listen [::]:{{ reverse_proxy_external_port }} ssl;
+          # HTTP/1.1 only: keeps the HTTP/2 parser away from unauthenticated clients.
+          server_name {{ item.subdomain }}.{{ reverse_proxy_domain }};
+
+          include /etc/nginx/snippets/ssl-{{ reverse_proxy_domain | replace(".", "-") }}.conf;
+          include /etc/nginx/snippets/ssl-params-external.conf;
+
+          # Client certificate from our CA, checked against this backend allowlist.
+          ssl_client_certificate /etc/nginx/ssl/mtls-ca.pem;
+          ssl_verify_client optional;
+
+          include /etc/nginx/snippets/geo-block.conf;
+          if (\$ssl_client_verify != SUCCESS) {
+              return 403;
+          }
+          if (\$mtls_{{ item.name | replace("-", "_") }}_ok = 0) {
+              return 403;
+          }
+      {% for source in item.external.allow_sources | default([]) %}
+          allow {{ source }};
+      {% endfor %}
+          {{ "deny all;" if item.external.allow_sources | default([]) | length > 0 else "" }}
+
+          {{ 'auth_basic "' + (item.auth_basic_realm | default("Restricted")) + '";' if item.auth_basic | default(false) else '' }}
+          {{ 'auth_basic_user_file /etc/nginx/htpasswd/' + item.name + ';' if item.auth_basic | default(false) else '' }}
+
+          access_log /var/log/nginx/{{ item.name }}-external.access.log json_mtls;
+          access_log /var/log/nginx/{{ item.name }}-external.crowdsec.log crowdsec;
+          error_log /var/log/nginx/{{ item.name }}-external.error.log warn;
+
+          {{ 'client_max_body_size ' + item.client_max_body_size + ';' if item.client_max_body_size is defined else '' }}
+          {{ 'chunked_transfer_encoding on;' if item.client_max_body_size is defined else '' }}
+
+          location / {
+              include /etc/nginx/snippets/{{ 'websocket' if item.websocket | default(false) else 'proxy' }}-params.conf;
+              proxy_pass {{ item.backend_protocol | default('http') }}://{{ item.name }}_backend;
+              {{ 'proxy_ssl_verify off;' if item.backend_protocol | default('http') == 'https' else '' }}
+              {{ 'proxy_ssl_server_name on;' if item.backend_protocol | default('http') == 'https' else '' }}
+          }
+      }
+      {% endif %}
       VHOSTEOF'
   loop: "{{ reverse_proxy_backends }}"
   when: reverse_proxy_backends is defined and reverse_proxy_backends | length > 0

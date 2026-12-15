@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the WAN IPv4 against the Hetzner DNS record
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ reverse_proxy_ddns_interval }}
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
