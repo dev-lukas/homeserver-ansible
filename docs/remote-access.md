@@ -49,8 +49,11 @@ Copy the `.p12` to the phone, then:
   privacy → More security → Credential storage → Install certificates from
   storage → *VPN & app user certificate*. The app asks which certificate to
   use the first time it connects from outside.
-- **Immich app** keeps its own copy: login screen → settings (gear) →
-  Advanced → SSL client certificate → import the `.p12`.
+- **Immich app**: login screen → settings (gear) → Advanced → SSL client
+  certificate → pick the certificate installed above (current versions offer
+  the system store; importing the `.p12` into the app also works).
+
+Delete the `.p12` from the phone afterwards.
 
 Both apps keep using `https://ha.lukas-roth.dev` / `https://photos.lukas-roth.dev`.
 If the import is refused, re-export with legacy encryption:
