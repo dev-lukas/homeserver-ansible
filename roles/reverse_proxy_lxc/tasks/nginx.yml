@@ -214,12 +214,13 @@
       EOF'
   changed_when: false
 
-- name: Create SSL security snippet
+# The external variant only differs in the allowed protocol versions.
+- name: Create SSL security snippets
   ansible.builtin.command:
     cmd: |
-      pct exec {{ reverse_proxy_vmid }} -- bash -c 'cat > /etc/nginx/snippets/ssl-params.conf << EOF
+      pct exec {{ reverse_proxy_vmid }} -- bash -c 'cat > /etc/nginx/snippets/{{ item.name }}.conf << EOF
       # SSL Configuration
-      ssl_protocols {{ reverse_proxy_ssl_protocols }};
+      ssl_protocols {{ item.protocols }};
       ssl_ciphers {{ reverse_proxy_ssl_ciphers }};
       ssl_prefer_server_ciphers off;
       ssl_session_timeout 1d;
@@ -240,6 +241,11 @@
       add_header Referrer-Policy "strict-origin-when-cross-origin" always;
       add_header Permissions-Policy "geolocation=(), midi=(), camera=(), usb=(), magnetometer=(), accelerometer=(), gyroscope=(), microphone=()" always;
       EOF'
+  loop:
+    - { name: ssl-params, protocols: "{{ reverse_proxy_ssl_protocols }}" }
+    - { name: ssl-params-external, protocols: "{{ reverse_proxy_external_ssl_protocols }}" }
+  loop_control:
+    label: "{{ item.name }}"
   changed_when: false
 
 - name: Create proxy headers snippet
@@ -316,6 +322,7 @@
           listen {{ reverse_proxy_external_port }} ssl default_server;
           listen [::]:{{ reverse_proxy_external_port }} ssl default_server;
           server_name _;
+          ssl_protocols {{ reverse_proxy_external_ssl_protocols }};
           ssl_reject_handshake on;
       }
       EOF'

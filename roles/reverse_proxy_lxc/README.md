@@ -127,7 +127,7 @@ ansible-playbook playbooks/proxmox.yml --tags reverse_proxy -v
 ### Network Security
 
 - Proxmox firewall enabled with DROP policy
-- 80/443 and 22 only from LAN/VPN; the external port from anywhere
+- 80/443 and 22 only from LAN/VPN; the external port from anywhere (TLS 1.3 + HTTP/1.1 only)
 - SSH restricted to internal subnet
 
 ### GeoIP Blocking

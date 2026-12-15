@@ -238,6 +238,19 @@
       changed_when: false
       failed_when: external_nocert_checks.stdout != '403'
 
+    - name: Verify the external port refuses TLS 1.2
+      ansible.builtin.command:
+        cmd: >
+          pct exec {{ reverse_proxy_vmid }} -- curl -ks -o /dev/null --tls-max 1.2
+          --resolve {{ item.subdomain }}.{{ reverse_proxy_domain }}:{{ reverse_proxy_external_port }}:127.0.0.1
+          https://{{ item.subdomain }}.{{ reverse_proxy_domain }}:{{ reverse_proxy_external_port }}/
+      loop: "{{ reverse_proxy_external_backends }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: external_tls12_checks
+      changed_when: false
+      failed_when: external_tls12_checks.rc != 35
+
     - name: Verify internal-only vhosts do not exist on the external port
       ansible.builtin.command:
         cmd: >

@@ -183,11 +183,11 @@
       server {
           listen {{ reverse_proxy_external_port }} ssl;
           listen [::]:{{ reverse_proxy_external_port }} ssl;
-          http2 on;
+          # HTTP/1.1 only: keeps the HTTP/2 parser away from unauthenticated clients.
           server_name {{ item.subdomain }}.{{ reverse_proxy_domain }};
 
           include /etc/nginx/snippets/ssl-{{ reverse_proxy_domain | replace(".", "-") }}.conf;
-          include /etc/nginx/snippets/ssl-params.conf;
+          include /etc/nginx/snippets/ssl-params-external.conf;
 
           # Client certificate from our CA, checked against this backend allowlist.
           ssl_client_certificate /etc/nginx/ssl/mtls-ca.pem;
