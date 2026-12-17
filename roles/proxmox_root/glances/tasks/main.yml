@@ -31,9 +31,10 @@
 - name: Install Glances in venv
   ansible.builtin.pip:
     name:
-      - glances[web]
+      - "{{ glances_package }}"
     virtualenv: "{{ glances_venv_path }}"
     state: present
+  notify: Restart glances
 
 - name: Ensure Glances config directory exists
   ansible.builtin.file:
@@ -47,6 +48,16 @@
     section: fs
     option: allow
     value: zfs
+    mode: "0644"
+    create: true
+  notify: Restart glances
+
+- name: Restrict the Host headers Glances answers
+  ansible.builtin.ini_file:
+    path: /etc/glances/glances.conf
+    section: outputs
+    option: webui_allowed_hosts
+    value: "{{ glances_allowed_hosts | join(',') }}"
     mode: "0644"
     create: true
   notify: Restart glances
@@ -125,17 +136,16 @@
     state: started
     daemon_reload: true
 
-- name: Wait for Glances to start
-  ansible.builtin.pause:
-    seconds: 3
+- name: Restart Glances now if its package or config changed
+  ansible.builtin.meta: flush_handlers
 
 - name: Verify Glances is running
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ glances_port }}/api/4/status"
+    url: "http://127.0.0.1:{{ glances_port }}/status"
     method: GET
     status_code: [200]
   register: glances_check
-  retries: 3
+  retries: 6
   delay: 5
   until: glances_check.status == 200
 

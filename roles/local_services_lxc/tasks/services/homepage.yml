@@ -43,7 +43,7 @@
       import tempfile
       import urllib.request
 
-      AMPS_URL = "http://{{ homepage_proxmox_ip }}:{{ glances_port }}/api/4/amps"
+      AMPS_URL = "http://{{ homepage_proxmox_ip }}:{{ glances_port }}/api/{{ glances_api_version }}/amps"
       OUTPUT_PATH = "{{ local_services_stacks_dir }}/homepage/api/proxmox-zpool/api/4/fs"
 
       def parse_amp_result(result):
@@ -75,6 +75,9 @@
       def main():
           with urllib.request.urlopen(AMPS_URL, timeout=5) as response:
               amps = json.load(response)
+          # Glances 5 wraps list plugins as {"data": [...]}; 4 returned the list.
+          if isinstance(amps, dict):
+              amps = amps.get("data", [])
 
           wanted = {
               "Zpool_rpool": None,
@@ -176,25 +179,25 @@
               widget:
                 type: glances
                 url: http://{{ homepage_proxmox_ip }}:{{ glances_port }}
-                version: 4
+                version: {{ glances_api_version }}
                 metric: cpu
           - Memory:
               widget:
                 type: glances
                 url: http://{{ homepage_proxmox_ip }}:{{ glances_port }}
-                version: 4
+                version: {{ glances_api_version }}
                 metric: memory
           - Disk I/O:
               widget:
                 type: glances
                 url: http://{{ homepage_proxmox_ip }}:{{ glances_port }}
-                version: 4
+                version: {{ glances_api_version }}
                 metric: disk:sda
           - CPU Temperature:
               widget:
                 type: glances
                 url: http://{{ homepage_proxmox_ip }}:{{ glances_port }}
-                version: 4
+                version: {{ glances_api_version }}
                 metric: sensor:Package id 0
           - ECC Memory:
               widget:
@@ -233,18 +236,20 @@
               widget:
                 type: glances
                 url: http://{{ homepage_proxmox_ip }}:{{ glances_port }}
-                version: 4
+                version: {{ glances_api_version }}
                 metric: "fs:{{ storage.mount }}"
       {% endfor %}
           - Root:
               widget:
                 type: glances
+                # Static file written by update_zpool_fs.py in Glances 4 fs shape.
                 url: http://localhost:3000/api/proxmox-zpool
                 version: 4
                 metric: "fs:/rpool"
           - VM Pool:
               widget:
                 type: glances
+                # Static file written by update_zpool_fs.py in Glances 4 fs shape.
                 url: http://localhost:3000/api/proxmox-zpool
                 version: 4
                 metric: "fs:/vmpool"
@@ -399,7 +404,7 @@
             timeStyle: short
       - glances:
           url: http://{{ homepage_proxmox_ip }}:{{ glances_port }}
-          version: 4
+          version: {{ glances_api_version }}
           metric: info
           chart: false
     mode: "0644"

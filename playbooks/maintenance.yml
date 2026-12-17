@@ -86,7 +86,7 @@
     - name: Update Glances in venv
       ansible.builtin.pip:
         name:
-          - glances[web]
+          - "{{ glances_package }}"
         state: latest
         virtualenv: "{{ glances_venv_path }}"
       register: glances_update
@@ -103,7 +103,7 @@
 
     - name: Verify Glances API is reachable
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ glances_port }}/api/4/status"
+        url: "http://127.0.0.1:{{ glances_port }}/status"
         method: GET
         status_code: [200]
       register: glances_health
