@@ -1,2 +1,12 @@
 ---
 glances_port: 61208
+# Glances 5 serves /api/5 with wrapped list responses; the homepage widgets
+# (>= 2.10.0) and the zpool adapter script follow glances_api_version.
+glances_package: "glances[web]>=5,<6"
+glances_api_version: 5
+# Host headers Glances answers (DNS-rebinding guard): direct, via proxy, local.
+glances_allowed_hosts:
+  - "{{ proxmox_ip }}"
+  - "glances.{{ reverse_proxy_domain }}"
+  - "localhost"
+  - "127.0.0.1"
