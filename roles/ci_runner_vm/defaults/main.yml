@@ -8,6 +8,16 @@ ci_runner_cores: 4
 # On-demand: the ci_runner_autostart watchdog owns power state, not boot.
 ci_runner_onboot: 0
 
+# The VM is disposable: the watchdog rolls it back to this snapshot before every
+# start. The role and the maintenance playbook re-take it after changing the VM.
+ci_runner_clean_snapshot: "clean"
+# Pulled right before the snapshot is taken, so builds start with warm base layers.
+ci_runner_prewarm_images:
+  - node:24-alpine
+  - node:26-alpine
+  - python:3.13-slim
+  - nginx:alpine
+
 ci_runner_cloud_image_url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
 ci_runner_cloud_image_path: "/var/lib/vz/template/iso/debian-13-generic-amd64.qcow2"
 

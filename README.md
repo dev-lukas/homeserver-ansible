@@ -238,6 +238,11 @@ whether a reboot is required, and whether it was rebooted — plus an
 - **On-demand VMs** (both run with `onboot: 0` so the host can idle deep):
   - CI runner VM 108 is powered on/off by the GitHub-polling
     `ci_runner_autostart` watchdog
+  - The CI VM is disposable: every start rolls it back to the `clean` snapshot,
+    so nothing a job leaves behind survives a power cycle. Changes made by hand
+    inside the VM are lost; the `ci_runner_vm` role and the maintenance playbook
+    re-take the snapshot after they change it
+  - Its Proxmox firewall only lets it reach the internet, DNS and the registry
   - Dev VM 107 is started by hand (`qm start 107` or the Proxmox UI)
 
 ## License

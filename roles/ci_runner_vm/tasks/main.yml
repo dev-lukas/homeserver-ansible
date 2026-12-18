@@ -143,6 +143,21 @@
     cmd: "qm cloudinit update {{ ci_runner_vmid }}"
   when: vm_status.rc != 0
 
+# Configure from the clean state, not from what the last CI job left behind.
+- name: Roll an existing VM back to its clean snapshot
+  ansible.builtin.include_tasks:
+    file: snapshot_rollback.yml
+    apply:
+      tags:
+        - ci_runner
+        - ci
+        - vm
+  when: vm_status.rc == 0
+  tags:
+    - ci_runner
+    - ci
+    - vm
+
 - name: Start the VM
   ansible.builtin.command:
     cmd: "qm start {{ ci_runner_vmid }}"
@@ -326,6 +341,20 @@
   tags:
     - ci_runner
     - ci_runner_firewall
+    - ci
+    - vm
+
+# Last, so the snapshot also carries the final VM config (rollback restores it).
+- name: Take the clean snapshot the watchdog starts from
+  ansible.builtin.include_tasks:
+    file: snapshot_take.yml
+    apply:
+      tags:
+        - ci_runner
+        - ci
+        - vm
+  tags:
+    - ci_runner
     - ci
     - vm
 

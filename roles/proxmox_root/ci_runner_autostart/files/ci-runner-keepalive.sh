@@ -16,7 +16,7 @@ vmstatus=$(qm status "$VMID" 2>/dev/null | awk '{print $2}')
 
 if [ "$vmstatus" != "running" ]; then
   log "keepalive -> starting VM $VMID so runners can refresh their registration"
-  qm start "$VMID"
+  /usr/local/sbin/ci-runner-start.sh
 else
   log "keepalive -> VM $VMID already running; refreshed idle clock"
 fi
