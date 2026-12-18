@@ -15,7 +15,7 @@
 - name: Configure Reverse Proxy container firewall
   ansible.builtin.shell:
     cmd: |
-      cat > /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw << FWEOF
+      cat > /etc/pve/firewall/{{ reverse_proxy_vmid }}.fw << 'FWEOF'
       [OPTIONS]
       enable: 1
       policy_in: DROP
@@ -40,6 +40,19 @@
       IN ACCEPT -p icmp -source {{ reverse_proxy_internal_subnet }}
 
       # Everything else is dropped implicitly by policy_in: DROP.
+
+      # Outbound: the internet-facing box only reaches its backends and DNS on
+      # the home network; the rest of it is off limits. Internet stays open.
+      {% for target in reverse_proxy_backends | map(attribute='backend_host') | zip(reverse_proxy_backends | map(attribute='backend_port')) | map('join', ' ') | unique %}
+      OUT ACCEPT -p tcp -dest {{ target.split(' ')[0] }} -dport {{ target.split(' ')[1] }} -log nolog
+      {% endfor %}
+      {% for dns in reverse_proxy_lan_dns_servers | unique %}
+      OUT ACCEPT -p udp -dest {{ dns }} -dport 53 -log nolog
+      OUT ACCEPT -p tcp -dest {{ dns }} -dport 53 -log nolog
+      {% endfor %}
+      {% for net in reverse_proxy_egress_blocked_networks %}
+      OUT DROP -dest {{ net }} -log nolog
+      {% endfor %}
       FWEOF
   notify: Reload pve-firewall
 
