@@ -32,7 +32,7 @@ if [ "$active" -gt 0 ]; then
   echo "$now" > "$STATE_FILE"
   if [ "$vmstatus" != "running" ]; then
     log "active runs=$active -> starting VM $VMID"
-    qm start "$VMID"
+    /usr/local/sbin/ci-runner-start.sh
   fi
 else
   if [ "$vmstatus" = "running" ]; then

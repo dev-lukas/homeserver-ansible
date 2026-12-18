@@ -14,6 +14,9 @@ ci_runner_autostart_pat: "{{ secret_github_runner_pat }}"
 ci_runner_autostart_interval_sec: 90
 ci_runner_autostart_idle_minutes: 10
 
+# Rolled back to before every start; empty disables the rollback.
+ci_runner_autostart_clean_snapshot: "{{ ci_runner_clean_snapshot | default('clean') }}"
+
 ci_runner_autostart_state_dir: /var/lib/ci-runner-autostart
 
 # GitHub drops registrations after ~14 days offline, so wake the VM every ~11.

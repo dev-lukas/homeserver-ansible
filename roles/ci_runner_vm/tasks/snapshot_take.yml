@@ -1,0 +1,55 @@
+---
+# Re-takes the clean snapshot from the running, freshly configured VM. Runs on the
+# Proxmox host; the guest agent does the in-VM cleanup so no SSH setup is needed.
+
+- name: Remove job leftovers and warm the Docker cache
+  ansible.builtin.command:
+    argv:
+      - qm
+      - guest
+      - exec
+      - "{{ ci_runner_vmid }}"
+      - --timeout
+      - "1200"
+      - --
+      - bash
+      - -c
+      - |
+        set -eu
+        docker system prune -af --volumes >/dev/null
+        docker builder prune -af >/dev/null
+        find {{ ci_runner_runner_dir }} -mindepth 2 -maxdepth 2 -name _work -exec sh -c 'rm -rf "$1"/*' _ {} \;
+        {% for image in ci_runner_prewarm_images %}
+        docker pull -q {{ image }}
+        {% endfor %}
+        sync
+  register: ci_runner_snapshot_prepare
+  changed_when: true
+  failed_when: >-
+    ci_runner_snapshot_prepare.rc != 0
+    or (ci_runner_snapshot_prepare.stdout | from_json).exitcode | default(1) != 0
+
+- name: Shut the VM down for the snapshot
+  ansible.builtin.command:
+    cmd: "qm shutdown {{ ci_runner_vmid }} --timeout 180"
+  changed_when: true
+
+- name: Check for a previous clean snapshot
+  ansible.builtin.command:
+    cmd: "grep -qxF '[{{ ci_runner_clean_snapshot }}]' /etc/pve/qemu-server/{{ ci_runner_vmid }}.conf"
+  register: ci_runner_snapshot_old
+  changed_when: false
+  failed_when: ci_runner_snapshot_old.rc not in [0, 1]
+
+- name: Delete the previous clean snapshot
+  ansible.builtin.command:
+    cmd: "qm delsnapshot {{ ci_runner_vmid }} {{ ci_runner_clean_snapshot }}"
+  when: ci_runner_snapshot_old.rc == 0
+  changed_when: true
+
+- name: Take the clean snapshot
+  ansible.builtin.command:
+    cmd: >-
+      qm snapshot {{ ci_runner_vmid }} {{ ci_runner_clean_snapshot }}
+      --description "Clean CI runner state, restored before every start"
+  changed_when: true
