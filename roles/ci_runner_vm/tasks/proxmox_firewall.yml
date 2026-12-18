@@ -12,10 +12,14 @@
     state: directory
     mode: "0755"
 
+# The VM runs CI for public repos, so it gets internet plus the few LAN services
+# CI needs and nothing else on the home network. Enforced on the host, where
+# root inside the VM cannot change it.
+# pmxcfs rejects the copy module's atomic temp+rename, so write the .fw via heredoc.
 - name: Configure CI Runner VM firewall
   ansible.builtin.shell:
     cmd: |
-      cat > /etc/pve/firewall/{{ ci_runner_vmid }}.fw << FWEOF
+      cat > /etc/pve/firewall/{{ ci_runner_vmid }}.fw << 'FWEOF'
       [OPTIONS]
       enable: 1
       policy_in: DROP
@@ -23,11 +27,24 @@
 
       [RULES]
       # SSH access to VM
-      IN ACCEPT -p tcp -dport {{ ci_runner_ssh_port }} -log nolog
+      {% for src in ci_runner_ssh_allowed_sources %}
+      IN ACCEPT -p tcp -dport {{ ci_runner_ssh_port }} -source {{ src }} -log nolog
+      {% endfor %}
 
       # Allow ICMP (ping)
-      IN ACCEPT -p icmp -log nolog
+      IN ACCEPT -p icmp -source {{ internal_subnet }} -log nolog
+
+      # LAN services CI needs
+      {% for rule in ci_runner_lan_egress_allow %}
+      OUT ACCEPT -p {{ rule.proto }} -dest {{ rule.dest }} -dport {{ rule.port }} -log nolog
+      {% endfor %}
+
+      # Everything else private or link-local is off limits; the rest is internet
+      {% for net in ci_runner_egress_blocked_networks %}
+      OUT DROP -dest {{ net }} -log nolog
+      {% endfor %}
       FWEOF
+  changed_when: true
   notify: Reload pve-firewall
 
 # Get current net0 config and only add/update firewall flag

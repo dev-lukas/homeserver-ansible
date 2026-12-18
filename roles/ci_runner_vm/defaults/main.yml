@@ -17,6 +17,22 @@ ci_runner_netmask: "24"
 ci_runner_nameserver: "{{ lan_nameserver }}"
 
 ci_runner_ssh_port: 22
+ci_runner_ssh_allowed_sources:
+  - "{{ internal_subnet }}"
+
+# Outbound to the home network is denied except for these (DNS and the registry
+# behind the reverse proxy). Internet stays open.
+ci_runner_lan_egress_allow:
+  - { proto: udp, dest: "{{ adguard_ip }}", port: 53 }
+  - { proto: tcp, dest: "{{ adguard_ip }}", port: 53 }
+  - { proto: tcp, dest: "{{ reverse_proxy_ip }}", port: 443 }
+ci_runner_egress_blocked_networks:
+  - "192.168.0.0/16"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "169.254.0.0/16"
+  - "fe80::/10"
+  - "fc00::/7"
 
 ci_runner_ufw_default_incoming: "deny"
 ci_runner_ufw_default_outgoing: "allow"
