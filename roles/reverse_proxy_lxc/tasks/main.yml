@@ -68,9 +68,12 @@
     cmd: "pct exec {{ reverse_proxy_vmid }} -- apt-get install -y curl wget gnupg2 ca-certificates lsb-release apt-transport-https iptables"
   changed_when: false
 
-- name: Enable passwordless root console login
+# No usable root password: an empty one lets any process in the container, such
+# as a compromised nginx worker, become root with `su`. The console autologin
+# below and `pct enter` do not need a password.
+- name: Disable the root password
   ansible.builtin.command:
-    cmd: "pct exec {{ reverse_proxy_vmid }} -- sed -i 's|^root:[^:]*:|root::|' /etc/shadow"
+    cmd: "pct exec {{ reverse_proxy_vmid }} -- usermod -p '*' root"
   changed_when: false
 
 - name: Configure getty for autologin on console

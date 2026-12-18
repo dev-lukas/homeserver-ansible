@@ -19,9 +19,10 @@
     cmd: "pct exec {{ reverse_proxy_vmid }} -- sed -i 's/^#*KbdInteractiveAuthentication.*/KbdInteractiveAuthentication no/' /etc/ssh/sshd_config"
   changed_when: false
 
-- name: Set SSH protocol version
+# Earlier versions appended this obsolete option on every run.
+- name: Remove the obsolete SSH protocol option
   ansible.builtin.command:
-    cmd: "pct exec {{ reverse_proxy_vmid }} -- bash -c 'echo \"Protocol 2\" >> /etc/ssh/sshd_config'"
+    cmd: "pct exec {{ reverse_proxy_vmid }} -- sed -i '/^Protocol 2$/d' /etc/ssh/sshd_config"
   changed_when: false
 
 - name: Set SSH MaxAuthTries
