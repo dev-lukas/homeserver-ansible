@@ -320,10 +320,12 @@
     apply:
       tags:
         - ci_runner
+        - ci_runner_firewall
         - ci
         - vm
   tags:
     - ci_runner
+    - ci_runner_firewall
     - ci
     - vm
 
