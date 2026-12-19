@@ -87,8 +87,12 @@ systemctl enable --now proton-pass-ssh-agent
 echo 'export SSH_AUTH_SOCK="$HOME/.ssh/proton-pass-agent.sock"' >> ~/.bashrc   # for plain ssh
 ```
 
-`ansible.cfg` points ssh at that socket and forwards the agent, so the
-maintenance plays can ssh from Proxmox into guests without a key file. Every
+`ansible.cfg` points ssh at that socket. The agent is forwarded to the Proxmox
+host only (`inventory/hosts.yml`), so the maintenance plays can ssh from
+Proxmox into guests without a key file; guests never see the agent. Host keys
+are recorded on first contact and verified afterwards: after rebuilding a
+guest, drop its old key with `ssh-keygen -R <ip>` on the controller (and on
+Proxmox for guests the maintenance plays reach from there). Every
 playbook starts with `playbooks/tasks/secrets_preflight.yml`, which fails
 early if the session or the agent socket is missing.
 

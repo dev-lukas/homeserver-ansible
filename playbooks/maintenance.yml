@@ -350,7 +350,7 @@
   vars:
     apps_ip: "{{ apps_lxc_ip }}"
     stacks_dir: "/opt/stacks"
-    ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ssh_opts: "-o StrictHostKeyChecking=accept-new"
     immich_web_port: 2283
     # Immich rides the floating `release` tag, so pull+up is the app update.
     apps_stacks:
@@ -419,7 +419,7 @@
   vars:
     media_services_ip: "{{ media_lxc_ip }}"
     stacks_dir: "/opt/stacks"
-    ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ssh_opts: "-o StrictHostKeyChecking=accept-new"
     # Stacks that have their own network
     media_services_standalone_stacks:
       - sonarr
@@ -493,7 +493,7 @@
   gather_facts: false
   tags: [dev_vm, maintenance]
   vars:
-    ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ssh_opts: "-o StrictHostKeyChecking=accept-new"
 
   tasks:
     - name: Run hardened apt maintenance
@@ -525,7 +525,7 @@
   tags: [ci_runner, maintenance]
   vars:
     ci_runner_vmid: "{{ hostvars['proxmox-root']['ci_runner_vmid'] | default(108) }}"
-    ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ssh_opts: "-o StrictHostKeyChecking=accept-new"
 
   tasks:
     # The on-demand watchdog would shut the VM down mid-upgrade once it looks

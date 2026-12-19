@@ -90,7 +90,7 @@
     name: "local-services-ecc"
     ansible_host: "{{ apps_lxc_ip }}"
     ansible_user: root
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new"
   when: vm_reachable.state is defined and vm_reachable.state == "started"
 
 - name: Add Proxmox root SSH key to local-services VM

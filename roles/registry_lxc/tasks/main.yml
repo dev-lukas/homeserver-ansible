@@ -126,7 +126,7 @@
     name: "{{ registry_lxc_hostname }}"
     ansible_host: "{{ registry_lxc_ip }}"
     ansible_user: root
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30"
     ansible_ssh_retries: 3
     groups: registry_lxc_target
 
