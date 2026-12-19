@@ -135,7 +135,7 @@
     name: "{{ dev_vm_hostname }}"
     ansible_host: "{{ dev_vm_ip }}"
     ansible_user: root
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new"
     groups: dev_vm_target
 
 # Phase 3: Configure the VM (delegate to new host)

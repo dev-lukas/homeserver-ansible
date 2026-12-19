@@ -50,7 +50,7 @@ json=$(cat <<EOF
 EOF
 )
 
-echo "$json" | ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o BatchMode=yes "root@${REMOTE_HOST}" "cat > ${REMOTE_PATH}"
+echo "$json" | ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o BatchMode=yes "root@${REMOTE_HOST}" "cat > ${REMOTE_PATH}"
 
 # Also output locally for debugging
 echo "$json"

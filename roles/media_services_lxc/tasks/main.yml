@@ -189,7 +189,7 @@
     name: "{{ media_lxc_hostname }}"
     ansible_host: "{{ media_lxc_ip }}"
     ansible_user: root
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30"
     ansible_ssh_retries: 3
     groups: media_lxc_target
 
