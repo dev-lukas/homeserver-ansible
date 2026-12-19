@@ -59,12 +59,14 @@
   changed_when: false
 
 # An empty password field in /etc/passwd lets any process in the container become root via su.
+- name: Point root's password at /etc/shadow
+  ansible.builtin.command:
+    cmd: "pct exec {{ adguard_vmid }} -- sed -i 's|^root:[^:]*:|root:x:|' /etc/passwd"
+  changed_when: false
+
 - name: Lock the root password
   ansible.builtin.command:
-    cmd: >-
-      pct exec {{ adguard_vmid }} -- sed -i
-      -e 's|^root:[^:]*:|root:x:|' /etc/passwd
-      -e 's|^root:[^:]*:|root:*:|' /etc/shadow
+    cmd: "pct exec {{ adguard_vmid }} -- sed -i 's|^root:[^:]*:|root:*:|' /etc/shadow"
   changed_when: false
 
 - name: Remove the console entries added for passwordless login
