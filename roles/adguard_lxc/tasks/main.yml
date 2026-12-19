@@ -58,14 +58,24 @@
     cmd: "pct exec {{ adguard_vmid }} -- apk add --no-cache curl ca-certificates bash"
   changed_when: false
 
-- name: Enable passwordless root console login
+# An empty password field in /etc/passwd lets any process in the container become root via su.
+- name: Lock the root password
   ansible.builtin.command:
-    cmd: "pct exec {{ adguard_vmid }} -- sed -i 's|^root:.*|root::0:0:root:/root:/bin/ash|' /etc/passwd"
+    cmd: >-
+      pct exec {{ adguard_vmid }} -- sed -i
+      -e 's|^root:[^:]*:|root:x:|' /etc/passwd
+      -e 's|^root:[^:]*:|root:*:|' /etc/shadow
   changed_when: false
 
-- name: Allow root login without password on console
+- name: Remove the console entries added for passwordless login
   ansible.builtin.command:
-    cmd: "pct exec {{ adguard_vmid }} -- sh -c 'echo pts/0 >> /etc/securetty 2>/dev/null || true'"
+    cmd: "pct exec {{ adguard_vmid }} -- sed -i '/^pts\\/0$/d' /etc/securetty"
+  changed_when: false
+
+# The Proxmox console opens a root shell directly (like pct enter), so no login is needed.
+- name: Open the Proxmox console as a shell
+  ansible.builtin.command:
+    cmd: "pct set {{ adguard_vmid }} --cmode shell"
   changed_when: false
 
 - name: Apply security hardening in container
