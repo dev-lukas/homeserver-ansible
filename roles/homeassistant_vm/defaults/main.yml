@@ -25,6 +25,14 @@ haos_scsihw: "virtio-scsi-single"
 haos_configure_firewall: true
 haos_start_on_boot: true
 
+# Networks that may reach the web interface and the extra ports below.
+haos_allowed_sources:
+  - "{{ internal_subnet }}"
+  - "{{ vpn_subnet }}"
+haos_extra_ports:
+  - { proto: tcp, port: 4357 }   # Supervisor observer page
+  - { proto: tcp, port: 18555 }  # go2rtc WebRTC
+  - { proto: udp, port: 18555 }
 haos_web_port: 8123
 haos_web_port_ssl: 8123  # HAOS uses same port with auto-redirect
 
