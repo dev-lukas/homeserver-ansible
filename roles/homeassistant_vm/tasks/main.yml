@@ -80,7 +80,13 @@
 
 - name: Configure Proxmox firewall for Home Assistant
   when: haos_configure_firewall | bool
-  ansible.builtin.include_tasks: firewall.yml
+  ansible.builtin.include_tasks:
+    file: firewall.yml
+    apply:
+      tags:
+        - haos_firewall
+  tags:
+    - haos_firewall
 
 - name: Apply VM hardening settings
   ansible.builtin.include_tasks: harden_vm.yml
