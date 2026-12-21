@@ -18,6 +18,14 @@ haos_gateway: "{{ lan_gateway }}"
 haos_netmask: "24"
 haos_mac: ""  # Leave empty for auto-generated, or specify like "AA:BB:CC:DD:EE:FF"
 
+# Second interface in the IoT VLAN, for Matter and Thread (needs the same link
+# as the border router and Wi-Fi devices). Empty = no second interface.
+haos_iot_vlan: "{{ iot_vlan | default('') }}"
+# IPv6 sources that may send UDP to HA on that interface: Thread (ULA) and link-local.
+haos_iot_udp_sources:
+  - "fc00::/7"
+  - "fe80::/10"
+
 haos_machine_type: "q35"
 haos_bios: "ovmf"  # UEFI boot required for HAOS
 haos_scsihw: "virtio-scsi-single"

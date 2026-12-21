@@ -46,7 +46,8 @@
 
 - name: Wait for container network to be ready
   ansible.builtin.command:
-    cmd: "pct exec {{ reverse_proxy_vmid }} -- ping -c 1 {{ reverse_proxy_gateway }}"
+    # Not a gateway ping: the container's egress rules drop everything to the LAN but DNS.
+    cmd: "pct exec {{ reverse_proxy_vmid }} -- getent hosts deb.debian.org"
   register: network_check
   until: network_check.rc == 0
   retries: 30
