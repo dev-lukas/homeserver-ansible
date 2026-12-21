@@ -62,6 +62,13 @@
       IN ACCEPT -p icmp -source {{ src }} -log nolog
       {% endfor %}
 
+      {% if haos_iot_vlan %}
+      # Matter devices in the IoT VLAN report back over IPv6 UDP on any port
+      {% for src in haos_iot_udp_sources %}
+      IN ACCEPT -i net1 -p udp -source {{ src }} -log nolog
+      {% endfor %}
+      {% endif %}
+
       {% if haos_enable_mqtt %}
       # MQTT Broker (if running Mosquitto add-on)
       IN ACCEPT -p tcp -dport {{ haos_mqtt_port }} -log nolog
@@ -106,6 +113,7 @@
     cmd: "qm config {{ haos_vmid }}"
   register: haos_vm_config
   changed_when: false
+  check_mode: false
 
 - name: Enforce the firewall on the VM network interface
   ansible.builtin.command:
@@ -113,6 +121,14 @@
   vars:
     haos_net0_current: "{{ haos_vm_config.stdout | regex_search('(?m)^net0: (.*)$', '\\1') | first }}"
   when: "'firewall=1' not in haos_net0_current"
+
+# Proxmox builds the VLAN bridge itself for a tagged interface on a plain bridge.
+- name: Add the IoT VLAN interface
+  ansible.builtin.command:
+    cmd: "qm set {{ haos_vmid }} --net1 virtio,bridge={{ haos_bridge }},tag={{ haos_iot_vlan }},firewall=1"
+  when:
+    - haos_iot_vlan | string | length > 0
+    - haos_vm_config.stdout is not search('(?m)^net1:')
 
 - name: Display firewall configuration summary
   ansible.builtin.debug:
@@ -125,6 +141,10 @@
         - {{ rule.port }}/{{ rule.proto }}
       {% endfor %}
         - ICMP (ping)
+      {% if haos_iot_vlan %}
+      Allowed inbound on net1 (VLAN {{ haos_iot_vlan }}), from {{ haos_iot_udp_sources | join(', ') }}:
+        - udp, any port (Matter)
+      {% endif %}
       Allowed inbound, any source:
         - 5353/udp (mDNS discovery)
         - 1900/udp (SSDP/UPnP discovery)

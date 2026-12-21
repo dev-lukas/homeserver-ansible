@@ -16,6 +16,7 @@ reverse_proxy_internal_subnet: "{{ internal_subnet }}"
 reverse_proxy_internal_only_subnets:
   - "{{ internal_subnet }}"
   - "{{ vpn_subnet }}"
+  - "{{ pairing_phone_iot_ip }}/32"
 
 reverse_proxy_http_port: 80
 reverse_proxy_https_port: 443

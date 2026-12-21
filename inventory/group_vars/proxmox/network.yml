@@ -12,6 +12,9 @@
 internal_subnet: "192.168.47.0/24"
 # UniFi WireGuard server client pool (routed, not NATed, so clients keep these IPs).
 vpn_subnet: "192.168.51.0/24"
+# IoT VLAN on the UniFi gateway. Only Home Assistant has a second interface in it.
+iot_vlan: 48
+iot_subnet: "192.168.48.0/24"
 lan_gateway: "192.168.47.1"
 lan_nameserver: "{{ adguard_ip }}"
 
@@ -19,6 +22,10 @@ proxmox_ip: "{{ ansible_host }}"   # .10, set in inventory/hosts.yml
 adguard_ip: "192.168.47.11"        # LXC 100
 reverse_proxy_ip: "192.168.47.12"  # LXC 103
 haos_ip: "192.168.47.13"           # VM 101; must also be set inside HAOS itself
+haos_iot_ip: "192.168.48.2"        # VM 101 second NIC; set inside HAOS, no gateway
+# Phone on IoTWLAN while pairing Matter devices (fixed in UniFi); it must reach HA
+# through the proxy then. Gated by a UniFi policy that is off when not pairing.
+pairing_phone_iot_ip: "192.168.48.192"
 registry_lxc_ip: "192.168.47.14"   # LXC 106
 apps_lxc_ip: "192.168.47.15"       # LXC 102
 jellyfin_ip: "192.168.47.16"       # LXC 105
