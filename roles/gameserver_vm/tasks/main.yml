@@ -44,6 +44,11 @@
               tags: [gameserver, vm]
           when: gameserver_tunnel_enabled | bool
 
+        # Before any game can start: Steam must never see the home address, not
+        # even if this playbook fails further down.
+        - name: Apply the tunnel changes now
+          ansible.builtin.meta: flush_handlers
+
         - name: Install the games
           ansible.builtin.include_tasks:
             file: games.yml
