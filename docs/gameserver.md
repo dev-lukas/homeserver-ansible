@@ -26,6 +26,22 @@ gamectl restore terraria <file>    # go back; the replaced files are kept
 If the new game does not start, the previous one comes back. Worlds stay in
 `/srv/games/<game>/data` when you switch away.
 
+## Connection to the website
+
+`gameagent` asks firephenix.de every 5 seconds which game to run and who is on the
+Minecraft whitelist, and sends players the code that links their account. The
+website cannot reach the VM on its own.
+
+- A vote or the admin area decides the game. A game started by hand with `gamectl
+  start` is switched back; choose it in the admin area instead.
+- `gamectl stop` keeps the server off until somebody runs `gamectl start`.
+- Minecraft names added by hand stay on the whitelist.
+- Log: `journalctl -u gameagent`. To play without the website: `systemctl stop
+  gameagent`.
+
+The login is the Proton Pass item `gameserver-website` (`agent_token`), shared with
+firephenix-server-ansible. The backend must know it before the VM does.
+
 ## Backups
 
 - Nightly, and at every switch, to `/srv/backups` on the VM: the last 7 per game,

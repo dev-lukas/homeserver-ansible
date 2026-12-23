@@ -56,5 +56,9 @@ gameserver_vzdump_dir: "/mediapool/gameserver-backups"
 gameserver_vzdump_keep: 4
 gameserver_vzdump_schedule: "Sun *-*-* 05:00:00"
 
+# The VM asks the website which game to run and who may play Minecraft.
+gameserver_library_dir: "/usr/local/lib/gameserver"
+gameserver_website_sync_url: "https://firephenix.de/api/gameservers/agent/sync"
+
 # Started when the VM has never run a game; afterwards gamectl decides.
 gameserver_default_game: ""

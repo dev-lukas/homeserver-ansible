@@ -11,6 +11,13 @@
   changed_when: true
   delegate_to: "{{ gameserver_hostname }}"
 
+- name: Restart gameserver website connection
+  ansible.builtin.systemd:
+    name: gameagent
+    state: restarted
+    daemon_reload: true
+  delegate_to: "{{ gameserver_hostname }}"
+
 - name: Restart gameserver tunnel
   ansible.builtin.systemd:
     name: "wg-quick@{{ gameserver_tunnel_interface }}"
