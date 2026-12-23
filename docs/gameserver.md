@@ -1,6 +1,9 @@
 # Community game server
 
-VM 109 in the Gameserver VLAN (192.168.50.2) runs one community game at a time.
+VM 109 in the Gameserver VLAN (192.168.50.2) runs one community game at a time. It is
+off until the community votes for a game on the website, and goes off again after 5 days
+without a player.
+
 The games are recipes in the `firephenix-gameserver-catalog` repo; this repo owns
 the VM, its firewall, the tunnel and the backups.
 
@@ -20,12 +23,31 @@ what Steam shows, open
 `https://api.steampowered.com/ISteamApps/GetServersAtAddress/v1/?addr=<address>`:
 the VPS address lists the game, the home address must list nothing.
 
+## On and off
+
+`gameserver-power.timer` on the Proxmox host asks the website every minute whether the VM
+should be on, and starts it or saves the game, backs it up and shuts the VM down. The
+website cannot reach the host, and without an answer nothing changes. Worlds are kept. If
+a game with a saved world wins again, the community also votes whether to go on or to
+start a new world.
+
+- A chosen game stays for at least 30 days, unless nobody plays it. Only admins can start
+  a vote earlier.
+- Switch it by hand in the admin area of the website, not with `qm`: a VM the website
+  wants off is shut down again within a minute.
+- To work on the VM while it should be off, run `systemctl stop gameserver-power.timer`
+  on the host, then `qm start 109`, and start the timer again afterwards. The playbooks
+  pause it on their own.
+- Log: `journalctl -u gameserver-power` on the host.
+
 ## Daily use (on the VM)
 
 ```bash
 gamectl status                     # all games, the active one marked with *
 gamectl start terraria             # save and stop the current game, start another
 gamectl stop                       # save and stop; stays off until the next start
+gamectl standby                    # save, back up and wait for the website to pick a game
+gamectl start terraria --new-world # fresh world; the old one is kept as a backup
 gamectl console whitelist add Bob  # one line to the game's console
 gamectl backup                     # save now
 gamectl restore terraria <file>    # go back; the replaced files are kept
@@ -54,7 +76,9 @@ firephenix-server-ansible. The backend must know it before the VM does.
 
 - Nightly, and at every switch, to `/srv/backups` on the VM: the last 7 per game,
   skipped if nothing changed.
-- Weekly, the whole VM to `/mediapool/gameserver-backups`: the last 4.
+- The last 3 replaced worlds per game as `old-world-*.tar.zst`, apart from the nightly
+  ones. `gamectl restore <game> old-world-<date>.tar.zst` brings one back.
+- Weekly, the whole VM to `/mediapool/gameserver-backups`: the last 4. Works while the VM is off, too.
 
 ## Changing games
 

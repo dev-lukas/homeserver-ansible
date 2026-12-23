@@ -527,21 +527,54 @@
   vars:
     ssh_opts: "-o StrictHostKeyChecking=accept-new"
   tasks:
-    - name: Check game server VM status
-      ansible.builtin.command:
-        cmd: "qm status {{ hostvars['proxmox-root']['gameserver_vmid'] | default(109) }}"
-      register: gameserver_maint_status
-      changed_when: false
+    # The website may switch the VM off at any time, so that waits until the end.
+    - name: Check the power timer
+      ansible.builtin.systemd_service:
+        name: gameserver-power.timer
+      register: gameserver_maint_timer
       failed_when: false
 
-    # Reboots if needed; gamectl.service saves the running game first.
-    - name: Run hardened apt maintenance
-      ansible.builtin.include_tasks: tasks/maintenance_apt.yml
-      vars:
-        maint_label: "Game Server VM"
-        maint_ip: "{{ gameserver_ip }}"
-        maint_auto_reboot: true
-      when: "'running' in gameserver_maint_status.stdout"
+    - name: Game server maintenance with the power timer paused
+      block:
+        - name: Pause the power timer
+          ansible.builtin.systemd_service:
+            name: gameserver-power.timer
+            state: stopped
+          when: gameserver_maint_timer.status.ActiveState | default('') == 'active'
+
+        - name: Wait until the VM is not being switched on or off
+          ansible.builtin.systemd_service:
+            name: gameserver-power.service
+          register: gameserver_maint_power
+          until: gameserver_maint_power.status.ActiveState | default('inactive') not in ['active', 'activating', 'deactivating']
+          retries: 60
+          delay: 10
+          failed_when: false
+          when: gameserver_maint_timer.status.ActiveState | default('') == 'active'
+
+        # Off most of the time; it then installs security updates after the next start.
+        - name: Check game server VM status
+          ansible.builtin.command:
+            cmd: "qm status {{ hostvars['proxmox-root']['gameserver_vmid'] | default(109) }}"
+          register: gameserver_maint_status
+          changed_when: false
+          failed_when: false
+
+        # Reboots if needed; gamectl.service saves the running game first.
+        - name: Run hardened apt maintenance
+          ansible.builtin.include_tasks: tasks/maintenance_apt.yml
+          vars:
+            maint_label: "Game Server VM"
+            maint_ip: "{{ gameserver_ip }}"
+            maint_auto_reboot: true
+          when: "'running' in gameserver_maint_status.stdout"
+
+      always:
+        - name: Resume the power timer
+          ansible.builtin.systemd_service:
+            name: gameserver-power.timer
+            state: started
+          when: gameserver_maint_timer.status.ActiveState | default('') == 'active'
 
 - name: Maintenance - CI Runner VM
   hosts: proxmox-root

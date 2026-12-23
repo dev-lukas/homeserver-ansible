@@ -6,7 +6,8 @@ gameserver_disk_size: "150"  # GB, thin; worlds, modpacks and a week of backups
 # Fits next to the CI runner's 16 GB on the 64 GB host.
 gameserver_memory: 16384
 gameserver_cores: 6
-gameserver_onboot: 1
+# The website decides when the VM is on; see gameserver-power.
+gameserver_onboot: 0
 
 gameserver_cloud_image_url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
 gameserver_cloud_image_path: "/var/lib/vz/template/iso/debian-13-generic-amd64.qcow2"
@@ -75,6 +76,8 @@ gameserver_vzdump_schedule: "Sun *-*-* 05:00:00"
 # The VM asks the website which game to run and who may play Minecraft.
 gameserver_library_dir: "/usr/local/lib/gameserver"
 gameserver_website_sync_url: "https://firephenix.de/api/gameservers/agent/sync"
+# The Proxmox host asks here every minute whether the VM should be on.
+gameserver_website_power_url: "https://firephenix.de/api/gameservers/agent/power"
 
-# Started when the VM has never run a game; afterwards gamectl decides.
+# Started when no game is active; empty leaves that to the website.
 gameserver_default_game: ""

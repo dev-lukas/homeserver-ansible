@@ -240,7 +240,7 @@ whether a reboot is required, and whether it was rebooted — plus an
   - Installs and configures powertop with auto-tune
   - Configures LTR ignore for better Intel power states
   - Sets up cron jobs to apply settings on reboot
-- **On-demand VMs** (both run with `onboot: 0` so the host can idle deep):
+- **On-demand VMs** (all run with `onboot: 0` so the host can idle deep):
   - CI runner VM 108 is powered on/off by the GitHub-polling
     `ci_runner_autostart` watchdog
   - The CI VM is disposable: every start rolls it back to the `clean` snapshot,
@@ -248,6 +248,8 @@ whether a reboot is required, and whether it was rebooted — plus an
     inside the VM are lost; the `ci_runner_vm` role and the maintenance playbook
     re-take the snapshot after they change it
   - Its Proxmox firewall only lets it reach the internet, DNS and the registry
+  - Game server VM 109 is powered on/off by `gameserver-power`, which asks the
+    FirePhenix website every minute (docs/gameserver.md)
   - Dev VM 107 is started by hand (`qm start 107` or the Proxmox UI)
 
 ## License

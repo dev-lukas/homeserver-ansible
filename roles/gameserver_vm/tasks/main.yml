@@ -4,6 +4,15 @@
 - name: Set up the community game server
   tags: [gameserver, vm]
   block:
+    # Otherwise it could switch the VM off in the middle of this. It stays paused
+    # if the role fails; then: systemctl start gameserver-power.timer
+    - name: Pause the power timer
+      ansible.builtin.systemd:
+        name: gameserver-power.timer
+        state: stopped
+      register: gameserver_power_timer
+      failed_when: gameserver_power_timer is failed and 'Could not find' not in gameserver_power_timer.msg
+
     - name: Create or update the VM
       ansible.builtin.include_tasks:
         file: vm.yml
@@ -41,8 +50,21 @@
             apply:
               tags: [gameserver, vm]
 
+    - name: Let the website switch the VM on and off
+      ansible.builtin.include_tasks:
+        file: power.yml
+        apply:
+          tags: [gameserver, vm]
+
     - name: Copy the VM to the big pool every week
       ansible.builtin.include_tasks:
         file: vm_backup.yml
         apply:
           tags: [gameserver, vm]
+
+    - name: Start the power timer
+      ansible.builtin.systemd:
+        name: gameserver-power.timer
+        state: started
+        enabled: true
+        daemon_reload: true
