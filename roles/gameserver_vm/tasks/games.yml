@@ -1,0 +1,115 @@
+---
+# Checks the recipes too, so a broken one stops here and never reaches the VM.
+- name: Build the game catalogue on the controller
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ gameserver_catalog_dir }}/scripts/catalog.py"
+      - build
+      - --out
+      - "{{ gameserver_catalog_dir }}/dist"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Create the game and backup folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ gameserver_games_dir }}"
+    - "{{ gameserver_backups_dir }}"
+
+# Only adds and updates; the worlds in <game>/data are never touched.
+- name: Install the game definitions
+  ansible.builtin.copy:
+    src: "{{ gameserver_catalog_dir }}/dist/server/"
+    dest: "{{ gameserver_games_dir }}/"
+    mode: "0600"
+    directory_mode: "0755"
+
+- name: Install gamectl
+  ansible.builtin.copy:
+    src: "{{ gameserver_catalog_dir }}/server/gamectl.py"
+    dest: /usr/local/bin/gamectl
+    mode: "0755"
+
+- name: Configure gamectl
+  ansible.builtin.copy:
+    content: "{{ gameserver_gamectl_config | to_nice_json }}\n"
+    dest: /etc/gamectl.json
+    mode: "0644"
+  vars:
+    gameserver_gamectl_config:
+      games_dir: "{{ gameserver_games_dir }}"
+      backups_dir: "{{ gameserver_backups_dir }}"
+      backup_keep: "{{ gameserver_backup_keep }}"
+
+- name: Install the services
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+  loop:
+    # Some games lose progress when Docker just stops them at shutdown.
+    - name: gamectl.service
+      content: |
+        [Unit]
+        Description=Active community game
+        Requires=docker.service
+        After=docker.service network-online.target
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        RemainAfterExit=yes
+        ExecStart=/usr/local/bin/gamectl resume
+        ExecStop=/usr/local/bin/gamectl suspend
+        TimeoutStartSec=300
+        TimeoutStopSec=360
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: gamectl-backup.service
+      content: |
+        [Unit]
+        Description=Back up the active community game
+        After=docker.service
+
+        [Service]
+        Type=oneshot
+        Nice=10
+        IOSchedulingClass=idle
+        ExecStart=/usr/local/bin/gamectl backup --if-changed
+    - name: gamectl-backup.timer
+      content: |
+        [Unit]
+        Description=Nightly backup of the active community game
+
+        [Timer]
+        OnCalendar={{ gameserver_backup_schedule }}
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Enable the services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  loop:
+    - gamectl.service
+    - gamectl-backup.timer
+
+# Restarts the active game only if its definition changed.
+- name: Bring up the active game
+  ansible.builtin.command:
+    argv: [gamectl, ensure, "{{ gameserver_default_game }}"]
+  register: gameserver_ensure
+  # Compose reports "Started" only when it really (re)created something.
+  changed_when: "' Started' in gameserver_ensure.stderr"

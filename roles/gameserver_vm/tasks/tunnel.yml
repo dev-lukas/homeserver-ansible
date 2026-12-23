@@ -1,0 +1,21 @@
+---
+- name: Install the tunnel routing script
+  ansible.builtin.template:
+    src: tunnel-routing.sh.j2
+    dest: /usr/local/sbin/gameserver-tunnel-routing
+    mode: "0755"
+  notify: Restart gameserver tunnel
+
+- name: Configure the tunnel
+  ansible.builtin.template:
+    src: wg.conf.j2
+    dest: "/etc/wireguard/{{ gameserver_tunnel_interface }}.conf"
+    mode: "0600"
+  no_log: true
+  notify: Restart gameserver tunnel
+
+- name: Start the tunnel
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ gameserver_tunnel_interface }}"
+    state: started
+    enabled: true

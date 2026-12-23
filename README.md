@@ -116,6 +116,7 @@ address folders, so the titles used below must stay unique within `Server`.
 | `homeserver`| `adguard` (Login)          | `username`, `password`, `password_hash`  |
 | `homeserver`| `sonarr`, `radarr`, `sonarr-anime`, `radarr-anime` | `api_key`      |
 | `homeserver`| `protonvpn-wireguard`      | `private_key`, `addresses`               |
+| `homeserver`| `gameserver-tunnel`        | `vm_private_key`, `vps_public_key`       |
 | `homeserver`| `ups`                      | `monitor_password`                       |
 | `homeserver`| `proxmox` (Login)          | root password, used manually for `--ask-pass` |
 

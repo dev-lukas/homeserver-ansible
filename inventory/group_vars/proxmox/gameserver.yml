@@ -1,0 +1,4 @@
+---
+# Community game server. The games come from the firephenix-gameserver-catalog
+# repo; one runs at a time, switched with `gamectl` on the VM (docs/gameserver.md).
+gameserver_default_game: "minecraft-vanilla"

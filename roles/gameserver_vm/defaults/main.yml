@@ -1,0 +1,60 @@
+---
+gameserver_vmid: 109
+gameserver_hostname: "gameserver"
+gameserver_storage: "vmpool"
+gameserver_disk_size: "150"  # GB, thin; worlds, modpacks and a week of backups
+# Fits next to the CI runner's 16 GB on the 64 GB host.
+gameserver_memory: 16384
+gameserver_cores: 6
+gameserver_onboot: 1
+
+gameserver_cloud_image_url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
+gameserver_cloud_image_path: "/var/lib/vz/template/iso/debian-13-generic-amd64.qcow2"
+
+gameserver_bridge: "vmbr0"
+gameserver_netmask: "24"
+# Public resolvers on purpose: the VM needs nothing from the home network, not
+# even AdGuard.
+gameserver_nameservers:
+  - "9.9.9.9"
+  - "1.1.1.1"
+
+# Only these may SSH in: the controller and the Proxmox host.
+gameserver_ssh_allowed_sources:
+  - "{{ dev_vm_ip }}"
+  - "{{ proxmox_ip }}"
+gameserver_egress_blocked_networks:
+  - "192.168.0.0/16"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "169.254.0.0/16"
+  - "100.64.0.0/10"
+  - "fe80::/10"
+  - "fc00::/7"
+
+# Players reach the VM only through the VPS. The VM dials out, so no port is
+# open at home and the home IP stays private.
+gameserver_tunnel_enabled: true
+gameserver_tunnel_interface: "wg0"
+gameserver_tunnel_vm_ip: "10.109.0.2"
+gameserver_tunnel_vps_ip: "10.109.0.1"
+gameserver_tunnel_endpoint: "firephenix.de:51820"
+gameserver_tunnel_mtu: 1420
+# Connections that came in through the tunnel are answered through it.
+gameserver_tunnel_mark: "0x6d"
+gameserver_tunnel_table: 109
+
+# Checkout on the controller, next to this repo. Its current state is installed.
+gameserver_catalog_dir: "{{ playbook_dir }}/../../firephenix-gameserver-catalog"
+gameserver_games_dir: "/srv/games"
+gameserver_backups_dir: "/srv/backups"
+gameserver_backup_keep: 7
+gameserver_backup_schedule: "*-*-* 04:30:00"
+
+# Weekly copy of the whole VM on the big pool, in case the SSD pool dies.
+gameserver_vzdump_dir: "/mediapool/gameserver-backups"
+gameserver_vzdump_keep: 4
+gameserver_vzdump_schedule: "Sun *-*-* 05:00:00"
+
+# Started when the VM has never run a game; afterwards gamectl decides.
+gameserver_default_game: ""

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Managed by Ansible (roles/gameserver_vm). Answers players through the tunnel
+# they came in from; everything the VM starts itself uses the normal route.
+set -eu
+IF={{ gameserver_tunnel_interface }}
+MARK={{ gameserver_tunnel_mark }}
+TABLE={{ gameserver_tunnel_table }}
+
+rules() {
+  op=$1
+  iptables -w -t mangle "$op" PREROUTING -i "$IF" -m conntrack --ctstate NEW -j CONNMARK --set-mark "$MARK"
+  iptables -w -t mangle "$op" PREROUTING ! -i "$IF" -m connmark --mark "$MARK" -j CONNMARK --restore-mark
+  # The tunnel's packets are smaller than the games expect.
+  iptables -w -t mangle "$op" FORWARD -o "$IF" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+  iptables -w -t mangle "$op" FORWARD -i "$IF" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss {{ gameserver_tunnel_mtu - 40 }}
+}
+
+case "$1" in
+  up)
+    # Players arrive with public addresses whose normal route is not the tunnel.
+    sysctl -qw "net.ipv4.conf.$IF.rp_filter=2"
+    ip route replace default dev "$IF" table "$TABLE"
+    ip rule add fwmark "$MARK" lookup "$TABLE" priority "$TABLE"
+    rules -A
+    ;;
+  down)
+    rules -D || true
+    ip rule del fwmark "$MARK" lookup "$TABLE" priority "$TABLE" || true
+    ;;
+  *) echo "usage: $0 up|down" >&2; exit 2 ;;
+esac

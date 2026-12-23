@@ -1,0 +1,120 @@
+---
+- name: Check if VM exists
+  ansible.builtin.command:
+    cmd: "qm status {{ gameserver_vmid }}"
+  register: gameserver_vm_status
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+# Written before the first boot, so the VM is never online without it. pmxcfs
+# rejects the copy module's atomic rename, hence the plain redirect.
+- name: Write the VM firewall
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      mkdir -p /etc/pve/firewall
+      new=$(cat)
+      file=/etc/pve/firewall/{{ gameserver_vmid }}.fw
+      if [ "$(cat "$file" 2>/dev/null || true)" != "$new" ]; then
+        printf '%s\n' "$new" > "$file"
+        echo changed
+      fi
+    stdin: "{{ lookup('ansible.builtin.template', 'vm.fw.j2') }}"
+  register: gameserver_vm_firewall
+  changed_when: "'changed' in gameserver_vm_firewall.stdout"
+
+- name: Create the VM
+  when: gameserver_vm_status.rc != 0
+  block:
+    - name: Download Debian cloud image if not present
+      ansible.builtin.get_url:
+        url: "{{ gameserver_cloud_image_url }}"
+        dest: "{{ gameserver_cloud_image_path }}"
+        mode: "0644"
+        timeout: 600
+
+    - name: Write SSH public keys for cloud-init
+      ansible.builtin.copy:
+        content: |
+          {{ secret_ansible_deploy_public_key }}
+          {% for key in ssh_authorized_keys %}{% if key is string %}{{ key }}
+          {% endif %}{% endfor %}
+        dest: /run/gameserver_ssh_keys.pub
+        mode: "0600"
+
+    - name: Create the VM with its disk and network
+      ansible.builtin.command:
+        cmd: >
+          qm create {{ gameserver_vmid }}
+          --name {{ gameserver_hostname }}
+          --memory {{ gameserver_memory }}
+          --cores {{ gameserver_cores }}
+          --cpu cputype=host
+          --net0 virtio,bridge={{ gameserver_bridge }},tag={{ gameserver_vlan }},firewall=1
+          --scsihw virtio-scsi-single
+          --scsi0 {{ gameserver_storage }}:0,import-from={{ gameserver_cloud_image_path }},discard=on,iothread=1
+          --ide2 {{ gameserver_storage }}:cloudinit
+          --boot order=scsi0
+          --serial0 socket
+          --vga serial0
+          --agent enabled=1,fstrim_cloned_disks=1
+          --onboot {{ gameserver_onboot }}
+          --ciuser root
+          --sshkeys /run/gameserver_ssh_keys.pub
+          --ipconfig0 ip={{ gameserver_ip }}/{{ gameserver_netmask }},gw={{ gameserver_gateway }}
+          --nameserver "{{ gameserver_nameservers | join(' ') }}"
+      changed_when: true
+
+    - name: Grow the disk to its target size
+      ansible.builtin.command:
+        cmd: "qm disk resize {{ gameserver_vmid }} scsi0 {{ gameserver_disk_size }}G"
+      changed_when: true
+
+  always:
+    - name: Remove the temporary key file
+      ansible.builtin.file:
+        path: /run/gameserver_ssh_keys.pub
+        state: absent
+
+- name: Reconcile an existing VM
+  when: gameserver_vm_status.rc == 0
+  block:
+    - name: Read the VM configuration
+      ansible.builtin.command:
+        cmd: "qm config {{ gameserver_vmid }}"
+      register: gameserver_vm_config
+      changed_when: false
+      check_mode: false
+
+    # Takes effect at the next power cycle; never restarted here, people may play.
+    - name: Update cores, memory and autostart
+      ansible.builtin.command:
+        cmd: >
+          qm set {{ gameserver_vmid }} --cores {{ gameserver_cores }}
+          --memory {{ gameserver_memory }} --onboot {{ gameserver_onboot }}
+      when: >
+        gameserver_vm_config.stdout is not search('(?m)^cores: ' ~ gameserver_cores ~ '$')
+        or gameserver_vm_config.stdout is not search('(?m)^memory: ' ~ gameserver_memory ~ '$')
+        or gameserver_vm_config.stdout is not search('(?m)^onboot: ' ~ gameserver_onboot ~ '$')
+      changed_when: true
+
+    - name: Refuse to continue without the VLAN and the firewall
+      ansible.builtin.assert:
+        that:
+          - gameserver_vm_config.stdout is search('(?m)^net0:.*firewall=1')
+          - gameserver_vm_config.stdout is search('(?m)^net0:.*tag=' ~ gameserver_vlan ~ '(,|$)')
+        fail_msg: "VM {{ gameserver_vmid }} is not isolated; check net0 in its Proxmox configuration."
+        quiet: true
+
+- name: Start the VM
+  ansible.builtin.command:
+    cmd: "qm start {{ gameserver_vmid }}"
+  when: "'running' not in gameserver_vm_status.stdout"
+  changed_when: true
+
+- name: Wait for SSH
+  ansible.builtin.wait_for:
+    host: "{{ gameserver_ip }}"
+    port: 22
+    timeout: 300

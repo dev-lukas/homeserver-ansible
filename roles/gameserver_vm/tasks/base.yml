@@ -1,0 +1,73 @@
+---
+# cloud-init exits 2 when it finished with harmless warnings.
+- name: Wait for cloud-init to finish
+  ansible.builtin.command:
+    cmd: cloud-init status --wait
+  register: gameserver_cloud_init
+  changed_when: false
+  failed_when: gameserver_cloud_init.rc not in [0, 2]
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - iptables
+      - python3
+      - qemu-guest-agent
+      - ufw
+      - wireguard-tools
+      - zstd
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start qemu-guest-agent
+  ansible.builtin.systemd:
+    name: qemu-guest-agent
+    state: started
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Apply security hardening
+  ansible.builtin.include_tasks: harden_vm.yml
+
+- name: Configure unattended upgrades
+  ansible.builtin.include_tasks: unattended_upgrades.yml
+
+# Published game ports bypass UFW through Docker's own chains; UFW guards the
+# VM itself, above all against the tunnel side.
+- name: Allow SSH only on the network card
+  community.general.ufw:
+    rule: allow
+    interface: "{{ gameserver_ssh_interface | default('eth0') }}"
+    direction: in
+    port: "22"
+    proto: tcp
+
+- name: Enable UFW, deny by default
+  community.general.ufw:
+    state: enabled
+    direction: incoming
+    default: deny
+
+- name: Add the Docker repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    uris: https://download.docker.com/linux/debian
+    suites: "trixie"
+    components: stable
+    architectures: amd64
+    signed_by: https://download.docker.com/linux/debian/gpg
+  register: gameserver_docker_repo
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+    update_cache: "{{ gameserver_docker_repo is changed }}"

@@ -519,6 +519,30 @@
           Claude Code: {{ claude_update.stdout | default('update attempted') }}
 
 
+# OS only: game versions are pinned in the catalogue and change through --tags gameserver.
+- name: Maintenance - Game Server VM
+  hosts: proxmox-root
+  gather_facts: false
+  tags: [gameserver, maintenance]
+  vars:
+    ssh_opts: "-o StrictHostKeyChecking=accept-new"
+  tasks:
+    - name: Check game server VM status
+      ansible.builtin.command:
+        cmd: "qm status {{ hostvars['proxmox-root']['gameserver_vmid'] | default(109) }}"
+      register: gameserver_maint_status
+      changed_when: false
+      failed_when: false
+
+    # Reboots if needed; gamectl.service saves the running game first.
+    - name: Run hardened apt maintenance
+      ansible.builtin.include_tasks: tasks/maintenance_apt.yml
+      vars:
+        maint_label: "Game Server VM"
+        maint_ip: "{{ gameserver_ip }}"
+        maint_auto_reboot: true
+      when: "'running' in gameserver_maint_status.stdout"
+
 - name: Maintenance - CI Runner VM
   hosts: proxmox-root
   gather_facts: false
