@@ -5,14 +5,14 @@
     regexp: "^#?PermitRootLogin"
     line: "PermitRootLogin prohibit-password"
     backup: true
-  notify: Restart SSH
+  notify: Restart gameserver SSH
 
 - name: Disable password authentication for SSH
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
     regexp: "^#?PasswordAuthentication"
     line: "PasswordAuthentication no"
-  notify: Restart SSH
+  notify: Restart gameserver SSH
 
 - name: Configure sysctl security settings
   ansible.builtin.copy:
@@ -32,4 +32,4 @@
       # Enable SYN cookies
       net.ipv4.tcp_syncookies = 1
     mode: "0644"
-  notify: Apply sysctl settings
+  notify: Apply gameserver sysctl settings
