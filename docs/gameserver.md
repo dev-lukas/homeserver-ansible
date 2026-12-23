@@ -61,8 +61,8 @@ firephenix-server-ansible. The backend must know it before the VM does.
 A game with a new port also needs `ansible-playbook playbooks/gameserver.yml` in
 firephenix-server-ansible and the port in the Hetzner Cloud firewall.
 
-Palworld and Enshrouded download 5 and 8 GB on their first start, so the server is
-off for several minutes. They update themselves when nobody plays.
+Palworld, Enshrouded and Satisfactory download 5, 8 and 4 GB on their first start, so
+the server is off for several minutes. They update themselves when nobody plays.
 
 Change the catalogue, then run `ansible-playbook playbooks/proxmox.yml --tags
 gameserver` from the controller. It installs the state of the catalogue checkout
