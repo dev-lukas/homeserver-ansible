@@ -40,15 +40,18 @@ next to this repo and restarts the active game only if its definition changed.
 
 ## First installation
 
-1. **UniFi:** the Gameserver network is in the zone "Internal" together with the
-   home network, so nothing separates them yet. Give it its own zone and allow
-   only: dev VM (.18) and Proxmox (.10) to 192.168.50.2 tcp/22, and the zone to
-   the internet. Block the rest, including the gateway. The switch port of the
-   Proxmox host must carry VLAN 50.
-2. **Keys:** two WireGuard key pairs. Proton Pass item `gameserver-tunnel` in the
-   vault `Server` with `vm_private_key`, `vps_public_key` and, for the VPS,
-   `vps_private_key`, `vm_public_key`.
-3. **VPS** (`firephenix-server-ansible`, not written yet): WireGuard on udp/51820
-   with 10.109.0.1, forward each game port to 10.109.0.2 without changing the
-   player's address, and drop everything the VM starts towards the VPS.
-4. Run the playbook with `--tags gameserver`.
+Done on 2026-12-23:
+
+- **UniFi:** the Gameserver network has its own zone "Gameserver". Allowed are only
+  the internet and SSH from the dev VM (.18) and Proxmox (.10) to 192.168.50.2;
+  the gateway itself, the home network and all other VLANs are blocked.
+- **Keys:** Proton Pass item `gameserver-tunnel` (vault `Server`, folder
+  `homeserver`) with `vm_private_key`, `vm_public_key`, `vps_private_key` and
+  `vps_public_key`.
+
+Still to do:
+
+1. **VPS:** `ansible-playbook playbooks/gameserver.yml` in firephenix-server-ansible.
+2. **VM:** `ansible-playbook playbooks/proxmox.yml --tags gameserver` here.
+3. **DNS:** a name for players with only an IPv4 (A) record to the VPS, because the
+   tunnel carries no IPv6.
