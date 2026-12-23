@@ -1,0 +1,17 @@
+[OPTIONS]
+enable: 1
+dhcp: 0
+macfilter: 1
+policy_in: DROP
+policy_out: ACCEPT
+
+[RULES]
+{% for src in gameserver_ssh_allowed_sources %}
+IN ACCEPT -p tcp -dport 22 -source {{ src }} -log nolog
+IN ACCEPT -p icmp -source {{ src }} -log nolog
+{% endfor %}
+# Internet only. Players come in through the VM's own outgoing tunnel, so there
+# is no game port here. Home network, gateway and other VLANs are off limits.
+{% for net in gameserver_egress_blocked_networks %}
+OUT DROP -dest {{ net }} -log nolog
+{% endfor %}

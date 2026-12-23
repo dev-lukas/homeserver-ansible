@@ -1,0 +1,16 @@
+# Managed by Ansible (roles/gameserver_vm). The VM dials the VPS, never the other
+# way round. The VPS forwards the game ports without changing the player's
+# address, so games can ban by IP; the mark sends those replies back in here.
+[Interface]
+Address = {{ gameserver_tunnel_vm_ip }}/32
+PrivateKey = {{ secret_gameserver_tunnel_vm_private_key }}
+MTU = {{ gameserver_tunnel_mtu }}
+Table = off
+PostUp = /usr/local/sbin/gameserver-tunnel-routing up
+PreDown = /usr/local/sbin/gameserver-tunnel-routing down
+
+[Peer]
+PublicKey = {{ secret_gameserver_tunnel_vps_public_key }}
+Endpoint = {{ gameserver_tunnel_endpoint }}
+AllowedIPs = 0.0.0.0/0
+PersistentKeepalive = 25

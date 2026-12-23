@@ -1,0 +1,42 @@
+---
+- name: Create the folder for VM copies
+  ansible.builtin.file:
+    path: "{{ gameserver_vzdump_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Install the weekly VM copy
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+  loop:
+    - name: gameserver-vzdump.service
+      content: |
+        [Unit]
+        Description=Copy the game server VM to the big pool
+        RequiresMountsFor={{ gameserver_vzdump_dir }}
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/bin/vzdump {{ gameserver_vmid }} --mode snapshot --compress zstd --dumpdir {{ gameserver_vzdump_dir }} --prune-backups keep-last={{ gameserver_vzdump_keep }} --quiet 1
+    - name: gameserver-vzdump.timer
+      content: |
+        [Unit]
+        Description=Weekly copy of the game server VM
+
+        [Timer]
+        OnCalendar={{ gameserver_vzdump_schedule }}
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Enable the weekly VM copy
+  ansible.builtin.systemd:
+    name: gameserver-vzdump.timer
+    state: started
+    enabled: true
+    daemon_reload: true

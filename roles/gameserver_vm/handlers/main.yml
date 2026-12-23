@@ -1,0 +1,24 @@
+---
+- name: Restart SSH
+  ansible.builtin.systemd:
+    name: ssh
+    state: restarted
+  delegate_to: "{{ gameserver_hostname }}"
+
+- name: Apply sysctl settings
+  ansible.builtin.command:
+    cmd: sysctl -p /etc/sysctl.d/99-security.conf
+  changed_when: true
+  delegate_to: "{{ gameserver_hostname }}"
+
+- name: Restart Docker
+  ansible.builtin.systemd:
+    name: docker
+    state: restarted
+  delegate_to: "{{ gameserver_hostname }}"
+
+- name: Restart gameserver tunnel
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ gameserver_tunnel_interface }}"
+    state: restarted
+  delegate_to: "{{ gameserver_hostname }}"

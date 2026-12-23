@@ -15,6 +15,9 @@ vpn_subnet: "192.168.51.0/24"
 # IoT VLAN on the UniFi gateway. Only Home Assistant has a second interface in it.
 iot_vlan: 48
 iot_subnet: "192.168.48.0/24"
+# Gameserver VLAN. Its one VM is reachable from the internet through the VPS.
+gameserver_vlan: 50
+gameserver_gateway: "192.168.50.1"
 lan_gateway: "192.168.47.1"
 lan_nameserver: "{{ adguard_ip }}"
 
@@ -32,4 +35,5 @@ jellyfin_ip: "192.168.47.16"       # LXC 105
 media_lxc_ip: "192.168.47.17"      # LXC 104
 dev_vm_ip: "192.168.47.18"         # VM 107 (on-demand)
 ci_runner_ip: "192.168.47.19"      # VM 108 (on-demand)
+gameserver_ip: "192.168.50.2"      # VM 109, in the Gameserver VLAN (below its DHCP pool)
 backup_server_ip: "192.168.47.40"  # physical PBS box, not managed here yet

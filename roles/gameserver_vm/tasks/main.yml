@@ -1,0 +1,48 @@
+---
+# Debian 13 VM in the Gameserver VLAN that runs one community game at a time.
+# See docs/gameserver.md.
+- name: Set up the community game server
+  tags: [gameserver, vm]
+  block:
+    - name: Create or update the VM
+      ansible.builtin.include_tasks:
+        file: vm.yml
+        apply:
+          tags: [gameserver, vm]
+
+    - name: Add VM to in-memory inventory
+      ansible.builtin.add_host:
+        name: "{{ gameserver_hostname }}"
+        ansible_host: "{{ gameserver_ip }}"
+        ansible_user: root
+        ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new"
+        groups: gameserver_target
+      changed_when: false
+
+    - name: Configure the VM
+      delegate_to: "{{ gameserver_hostname }}"
+      block:
+        - name: Prepare the operating system
+          ansible.builtin.include_tasks:
+            file: base.yml
+            apply:
+              tags: [gameserver, vm]
+
+        - name: Connect the tunnel to the VPS
+          ansible.builtin.include_tasks:
+            file: tunnel.yml
+            apply:
+              tags: [gameserver, vm]
+          when: gameserver_tunnel_enabled | bool
+
+        - name: Install the games
+          ansible.builtin.include_tasks:
+            file: games.yml
+            apply:
+              tags: [gameserver, vm]
+
+    - name: Copy the VM to the big pool every week
+      ansible.builtin.include_tasks:
+        file: vm_backup.yml
+        apply:
+          tags: [gameserver, vm]

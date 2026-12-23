@@ -116,6 +116,11 @@
         - dev_vm
         - vm
 
+    - role: gameserver_vm
+      tags:
+        - gameserver
+        - vm
+
     - role: ci_runner_vm
       tags:
         - ci_runner
