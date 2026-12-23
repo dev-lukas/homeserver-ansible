@@ -43,6 +43,22 @@ gameserver_tunnel_mtu: 1420
 # Connections that came in through the tunnel are answered through it.
 gameserver_tunnel_mark: "0x6d"
 gameserver_tunnel_table: 109
+# Valve's networks (AS32590). Steam publishes the address a game server logs in
+# from, so these are reached through the VPS and the home address stays private.
+# The VPS lets nothing else through; the list must match
+# gameserver_tunnel_steam_networks in firephenix-server-ansible.
+gameserver_steam_networks:
+  - "155.133.224.0/19"
+  - "162.254.192.0/21"
+  - "185.25.180.0/22"
+  - "146.66.152.0/22"
+  - "205.196.6.0/24"
+  - "103.10.124.0/23"
+  - "103.28.54.0/24"
+  - "45.121.184.0/24"
+  - "192.69.96.0/22"
+  - "208.64.200.0/22"
+  - "208.78.164.0/22"
 
 # Checkout on the controller, next to this repo. Its current state is installed.
 gameserver_catalog_dir: "{{ playbook_dir }}/../../firephenix-gameserver-catalog"

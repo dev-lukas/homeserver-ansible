@@ -14,8 +14,24 @@
   no_log: true
   notify: Restart gameserver tunnel
 
+- name: Create the service override folder
+  ansible.builtin.file:
+    path: "/etc/systemd/system/wg-quick@{{ gameserver_tunnel_interface }}.service.d"
+    state: directory
+    mode: "0755"
+
+# Docker starts a game again after a power cut; Steam must not see it before.
+- name: Start the tunnel before Docker
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/wg-quick@{{ gameserver_tunnel_interface }}.service.d/order.conf"
+    content: |
+      [Unit]
+      Before=docker.service
+    mode: "0644"
+
 - name: Start the tunnel
   ansible.builtin.systemd:
     name: "wg-quick@{{ gameserver_tunnel_interface }}"
     state: started
     enabled: true
+    daemon_reload: true

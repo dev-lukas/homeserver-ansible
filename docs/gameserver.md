@@ -12,6 +12,14 @@ The VM dials the VPS, so no port is open at home and nobody sees the home IP. Th
 game still sees the player's real address, so bans work. The Proxmox firewall
 gives the VM internet access and nothing else on the home network.
 
+**Steam goes through the tunnel too.** It publishes the address a game server logs
+in from, so `gameserver-tunnel-routing` sends traffic to Valve's networks to the
+VPS, and blocks it when the tunnel is down. The networks are listed in both Ansible
+repos (`gameserver_steam_networks`, `gameserver_tunnel_steam_networks`). To check
+what Steam shows, open
+`https://api.steampowered.com/ISteamApps/GetServersAtAddress/v1/?addr=<address>`:
+the VPS address lists the game, the home address must list nothing.
+
 ## Daily use (on the VM)
 
 ```bash
@@ -49,6 +57,12 @@ firephenix-server-ansible. The backend must know it before the VM does.
 - Weekly, the whole VM to `/mediapool/gameserver-backups`: the last 4.
 
 ## Changing games
+
+A game with a new port also needs `ansible-playbook playbooks/gameserver.yml` in
+firephenix-server-ansible and the port in the Hetzner Cloud firewall.
+
+Palworld and Enshrouded download 5 and 8 GB on their first start, so the server is
+off for several minutes. They update themselves when nobody plays.
 
 Change the catalogue, then run `ansible-playbook playbooks/proxmox.yml --tags
 gameserver` from the controller. It installs the state of the catalogue checkout
