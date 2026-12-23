@@ -61,8 +61,9 @@ firephenix-server-ansible. The backend must know it before the VM does.
 A game with a new port also needs `ansible-playbook playbooks/gameserver.yml` in
 firephenix-server-ansible and the port in the Hetzner Cloud firewall.
 
-Palworld, Enshrouded and Satisfactory download 5, 8 and 4 GB on their first start, so
-the server is off for several minutes. They update themselves when nobody plays.
+Palworld, Enshrouded, Satisfactory and Valheim download 5, 8, 4 and 2 GB on their first
+start, the Minecraft modpacks up to 2 GB, so the server is off for several minutes. The
+Steam games update themselves when nobody plays.
 
 Change the catalogue, then run `ansible-playbook playbooks/proxmox.yml --tags
 gameserver` from the controller. It installs the state of the catalogue checkout
