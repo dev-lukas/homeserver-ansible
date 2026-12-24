@@ -6,6 +6,7 @@ Address = {{ gameserver_tunnel_vm_ip }}/32
 PrivateKey = {{ secret_gameserver_tunnel_vm_private_key }}
 MTU = {{ gameserver_tunnel_mtu }}
 Table = off
+PreUp = /usr/local/sbin/gameserver-tunnel-routing guard
 PostUp = /usr/local/sbin/gameserver-tunnel-routing up
 PreDown = /usr/local/sbin/gameserver-tunnel-routing down
 

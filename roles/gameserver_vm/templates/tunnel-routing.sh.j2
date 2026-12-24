@@ -1,10 +1,12 @@
 #!/bin/sh
 # Managed by Ansible (roles/gameserver_vm). Answers players through the tunnel
-# they came in from; everything the VM starts itself uses the normal route.
+# they came in from. What the VM starts itself uses the normal route, except for
+# Steam: it publishes the address a server logs in from, which must be the VPS.
 set -eu
 IF={{ gameserver_tunnel_interface }}
 MARK={{ gameserver_tunnel_mark }}
 TABLE={{ gameserver_tunnel_table }}
+STEAM="{{ gameserver_steam_networks | join(' ') }}"
 
 rules() {
   op=$1
@@ -15,17 +17,33 @@ rules() {
   iptables -w -t mangle "$op" FORWARD -i "$IF" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss {{ gameserver_tunnel_mtu - 40 }}
 }
 
+forget() {
+  while ip rule del priority "$1" 2>/dev/null; do :; done
+}
+
 case "$1" in
+  guard)
+    # Stays when the tunnel is down: no Steam is better than showing it the home
+    # address. The rules of "up" come first.
+    forget "$((TABLE + 1))"
+    for network in $STEAM; do
+      ip rule add to "$network" unreachable priority "$((TABLE + 1))"
+    done
+    ;;
   up)
     # Players arrive with public addresses whose normal route is not the tunnel.
     sysctl -qw "net.ipv4.conf.$IF.rp_filter=2"
     ip route replace default dev "$IF" table "$TABLE"
+    forget "$TABLE"
     ip rule add fwmark "$MARK" lookup "$TABLE" priority "$TABLE"
+    for network in $STEAM; do
+      ip rule add to "$network" lookup "$TABLE" priority "$TABLE"
+    done
     rules -A
     ;;
   down)
     rules -D || true
-    ip rule del fwmark "$MARK" lookup "$TABLE" priority "$TABLE" || true
+    forget "$TABLE"
     ;;
-  *) echo "usage: $0 up|down" >&2; exit 2 ;;
+  *) echo "usage: $0 guard|up|down" >&2; exit 2 ;;
 esac

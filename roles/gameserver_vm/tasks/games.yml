@@ -28,12 +28,31 @@
     dest: "{{ gameserver_games_dir }}/"
     mode: "0600"
     directory_mode: "0755"
+  notify: Restart gameserver website connection
 
-- name: Install gamectl
-  ansible.builtin.copy:
-    src: "{{ gameserver_catalog_dir }}/server/gamectl.py"
-    dest: /usr/local/bin/gamectl
+- name: Create the program folder
+  ansible.builtin.file:
+    path: "{{ gameserver_library_dir }}"
+    state: directory
     mode: "0755"
+
+# gameagent uses gamectl's code, so both live in one folder.
+- name: Install the programs
+  ansible.builtin.copy:
+    src: "{{ gameserver_catalog_dir }}/server/{{ item }}"
+    dest: "{{ gameserver_library_dir }}/{{ item }}"
+    mode: "0755"
+  loop:
+    - gamectl.py
+    - gameagent.py
+  notify: Restart gameserver website connection
+
+- name: Make gamectl a command
+  ansible.builtin.file:
+    src: "{{ gameserver_library_dir }}/gamectl.py"
+    dest: /usr/local/bin/gamectl
+    state: link
+    force: true
 
 - name: Configure gamectl
   ansible.builtin.copy:
@@ -45,6 +64,14 @@
       games_dir: "{{ gameserver_games_dir }}"
       backups_dir: "{{ gameserver_backups_dir }}"
       backup_keep: "{{ gameserver_backup_keep }}"
+
+- name: Configure the connection to the website
+  ansible.builtin.copy:
+    content: "{{ {'url': gameserver_website_sync_url, 'token': secret_gameserver_agent_token} | to_nice_json }}\n"
+    dest: /etc/gameagent.json
+    mode: "0600"
+  no_log: true
+  notify: Restart gameserver website connection
 
 - name: Install the services
   ansible.builtin.copy:
@@ -93,8 +120,25 @@
 
         [Install]
         WantedBy=timers.target
+    # A game switch it started goes on when only this service restarts.
+    - name: gameagent.service
+      content: |
+        [Unit]
+        Description=Connects the game server with the FirePhenix website
+        After=gamectl.service network-online.target
+        Wants=network-online.target
+
+        [Service]
+        ExecStart=/usr/bin/python3 {{ gameserver_library_dir }}/gameagent.py
+        KillMode=process
+        Restart=always
+        RestartSec=10
+
+        [Install]
+        WantedBy=multi-user.target
   loop_control:
     label: "{{ item.name }}"
+  notify: Restart gameserver website connection
 
 - name: Enable the services
   ansible.builtin.systemd:
@@ -113,3 +157,9 @@
   register: gameserver_ensure
   # Compose reports "Started" only when it really (re)created something.
   changed_when: "' Started' in gameserver_ensure.stderr"
+
+- name: Connect to the website
+  ansible.builtin.systemd:
+    name: gameagent.service
+    state: started
+    enabled: true

@@ -4,6 +4,15 @@
 - name: Set up the community game server
   tags: [gameserver, vm]
   block:
+    # Otherwise it could switch the VM off in the middle of this. It stays paused
+    # if the role fails; then: systemctl start gameserver-power.timer
+    - name: Pause the power timer
+      ansible.builtin.systemd:
+        name: gameserver-power.timer
+        state: stopped
+      register: gameserver_power_timer
+      failed_when: gameserver_power_timer is failed and 'Could not find' not in gameserver_power_timer.msg
+
     - name: Create or update the VM
       ansible.builtin.include_tasks:
         file: vm.yml
@@ -35,14 +44,32 @@
               tags: [gameserver, vm]
           when: gameserver_tunnel_enabled | bool
 
+        # Before any game can start: Steam must never see the home address, not
+        # even if this playbook fails further down.
+        - name: Apply the tunnel changes now
+          ansible.builtin.meta: flush_handlers
+
         - name: Install the games
           ansible.builtin.include_tasks:
             file: games.yml
             apply:
               tags: [gameserver, vm]
 
+    - name: Let the website switch the VM on and off
+      ansible.builtin.include_tasks:
+        file: power.yml
+        apply:
+          tags: [gameserver, vm]
+
     - name: Copy the VM to the big pool every week
       ansible.builtin.include_tasks:
         file: vm_backup.yml
         apply:
           tags: [gameserver, vm]
+
+    - name: Start the power timer
+      ansible.builtin.systemd:
+        name: gameserver-power.timer
+        state: started
+        enabled: true
+        daemon_reload: true
