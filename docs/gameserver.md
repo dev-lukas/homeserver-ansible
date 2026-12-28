@@ -72,6 +72,15 @@ website cannot reach the VM on its own.
 The login is the Proton Pass item `gameserver-website` (`agent_token`), shared with
 firephenix-server-ansible. The backend must know it before the VM does.
 
+## Game settings
+
+The defaults are in the catalogue (`settings.yml`). Admins can override the values listed
+in `admin.yml` in the admin area of the website, and those win over the defaults, also
+after a playbook run. They count from the next start of the game, or at once if the admin
+restarts it. A game that does not start with new values goes back to the last working
+ones. On the VM they are in `/srv/games/<game>/.settings-wanted.json` (from the website)
+and `.settings-used.json` (last start).
+
 ## Backups
 
 - Nightly, and at every switch, to `/srv/backups` on the VM: the last 7 per game,

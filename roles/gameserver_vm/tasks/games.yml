@@ -21,7 +21,8 @@
     - "{{ gameserver_games_dir }}"
     - "{{ gameserver_backups_dir }}"
 
-# Only adds and updates; the worlds in <game>/data are never touched.
+# Only adds and updates; the worlds in <game>/data and the settings admins changed on
+# the website (.settings-*.json) are never touched.
 - name: Install the game definitions
   ansible.builtin.copy:
     src: "{{ gameserver_catalog_dir }}/dist/server/"
@@ -36,13 +37,14 @@
     state: directory
     mode: "0755"
 
-# gameagent uses gamectl's code, so both live in one folder.
+# They use each other's code, so all live in one folder.
 - name: Install the programs
   ansible.builtin.copy:
     src: "{{ gameserver_catalog_dir }}/server/{{ item }}"
     dest: "{{ gameserver_library_dir }}/{{ item }}"
     mode: "0755"
   loop:
+    - render.py
     - gamectl.py
     - gameagent.py
   notify: Restart gameserver website connection
