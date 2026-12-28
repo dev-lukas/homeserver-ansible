@@ -158,7 +158,7 @@
             columns: 6
         - Storage:
             style: row
-            columns: {{ (homepage_storage_mounts | length) + 2 }}
+            columns: {{ (homepage_storage_mounts | length) + 3 }}
         - Local Services:
             style: row
             columns: 3
@@ -169,6 +169,7 @@
             style: row
             columns: 3
     mode: "0644"
+  register: homepage_settings
 
 - name: Deploy Homepage services.yaml
   ansible.builtin.copy:
@@ -253,6 +254,20 @@
                 url: http://localhost:3000/api/proxmox-zpool
                 version: 4
                 metric: "fs:/vmpool"
+          - Drive Health:
+              widget:
+                type: customapi
+                # Written once a day by smart-health.py on the Proxmox host.
+                url: http://localhost:3000/api/smart.json
+                refreshInterval: 3600000
+                mappings:
+                  - field: status
+                    label: SMART
+                  - field: drives
+                    label: Drives
+                  - field: timestamp
+                    label: Checked
+                    format: relativeDate
 
       - Local Services:
           - BentoPDF:
@@ -324,6 +339,7 @@
               href: https://proxmox.{{ reverse_proxy_domain }}
               description: Virtualization platform
     mode: "0644"
+  register: homepage_services
 
 - name: Deploy Homepage custom.css
   ansible.builtin.copy:
@@ -336,19 +352,19 @@
          "blocks" that size themselves to their content, so out of the box the
          two sit at different heights with different typography.
 
-         Restyle the two customapi widgets onto the glances geometry so the row
+         The Storage row has the same mix (Drive Health is a customapi widget).
+
+         Restyle the customapi widgets onto the glances geometry so the row
          reads as one set of tiles. Scoped by data-name (Homepage puts the
          service name on the <li>) so any other widget that renders blocks keeps
          the stock look. */
 
-      li.service[data-name="ECC Memory"] .service-container,
-      li.service[data-name="UPS"] .service-container {
+      li.service:is([data-name="ECC Memory"], [data-name="UPS"], [data-name="Drive Health"]) .service-container {
         height: 68px; /* == the h-[68px] of a glances chart container */
         align-items: flex-end;
       }
 
-      li.service[data-name="ECC Memory"] .service-block,
-      li.service[data-name="UPS"] .service-block {
+      li.service:is([data-name="ECC Memory"], [data-name="UPS"], [data-name="Drive Health"]) .service-block {
         margin: 0;
         padding: 0 0.25rem 0.75rem; /* 0.75rem == the bottom-3 of glances stats */
         background: transparent;
@@ -359,27 +375,29 @@
         overflow: hidden;
       }
 
-      li.service[data-name="ECC Memory"] .service-block:first-child,
-      li.service[data-name="UPS"] .service-block:first-child {
+      li.service:is([data-name="ECC Memory"], [data-name="UPS"], [data-name="Drive Health"]) .service-block:first-child {
         padding-left: 0.75rem; /* == the left-3 of glances stats */
       }
 
       /* Value line: matches the bold 12px summary value of a glances widget. */
-      li.service[data-name="ECC Memory"] .service-block > div:first-child,
-      li.service[data-name="UPS"] .service-block > div:first-child {
+      li.service:is([data-name="ECC Memory"], [data-name="UPS"], [data-name="Drive Health"]) .service-block > div:first-child {
         font-size: 0.75rem;
         line-height: 1rem;
         font-weight: 700;
       }
 
       /* Label line: matches the dimmed 12px stat labels of a glances widget. */
-      li.service[data-name="ECC Memory"] .service-block > div:last-child,
-      li.service[data-name="UPS"] .service-block > div:last-child {
+      li.service:is([data-name="ECC Memory"], [data-name="UPS"], [data-name="Drive Health"]) .service-block > div:last-child {
         font-size: 0.75rem;
         line-height: 1rem;
         font-weight: 400;
         text-transform: none;
         opacity: 0.5;
+      }
+
+      /* The SMART status can be a sentence ("sdc: 3 pending sectors"). */
+      li.service[data-name="Drive Health"] .service-block:first-child {
+        flex-grow: 2;
       }
     mode: "0644"
 
@@ -415,3 +433,14 @@
     chdir: "{{ local_services_stacks_dir }}/homepage"
   register: homepage_start
   changed_when: "'Started' in homepage_start.stderr or 'Created' in homepage_start.stderr"
+
+# Homepage reads the layout and lists the files under public/api only at startup,
+# so a tile with a new JSON file answers 404 until then.
+- name: Restart Homepage after a config change
+  ansible.builtin.command:
+    cmd: docker compose restart
+    chdir: "{{ local_services_stacks_dir }}/homepage"
+  when:
+    - homepage_settings is changed or homepage_services is changed
+    - homepage_start is not changed
+  changed_when: true

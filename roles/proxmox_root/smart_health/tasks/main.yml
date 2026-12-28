@@ -1,0 +1,42 @@
+---
+# Daily SMART check: mails root about new problems and feeds the Homepage tile.
+# smartd keeps running next to it and mails hard failures within 30 minutes.
+
+- name: Install SMART check dependencies
+  ansible.builtin.apt:
+    name:
+      - bsd-mailx
+      - smartmontools
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Deploy SMART check script
+  ansible.builtin.copy:
+    src: smart-health.py
+    dest: /usr/local/bin/smart-health.py
+    mode: "0755"
+
+# No output redirect: the script is silent unless it breaks, and then cron
+# mails the error.
+- name: Create cron job for the SMART check
+  ansible.builtin.cron:
+    name: "Daily SMART check"
+    hour: "7"
+    minute: "0"
+    user: root
+    job: "/usr/local/bin/smart-health.py {{ apps_lxc_ip }} /opt/stacks/homepage/api/smart.json"
+
+- name: Check if local-services LXC is reachable
+  ansible.builtin.wait_for:
+    host: "{{ apps_lxc_ip }}"
+    port: 22
+    timeout: 5
+  register: smart_health_lxc_reachable
+  failed_when: false
+
+- name: Run the SMART check once to fill the Homepage tile
+  ansible.builtin.command:
+    cmd: /usr/local/bin/smart-health.py {{ apps_lxc_ip }} /opt/stacks/homepage/api/smart.json
+  when: smart_health_lxc_reachable.state is defined and smart_health_lxc_reachable.state == "started"
+  changed_when: true

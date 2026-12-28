@@ -53,6 +53,12 @@
         - ecc
         - monitoring
 
+    # After rasdaemon, which authorizes root's key on the local-services LXC.
+    - role: proxmox_root/smart_health
+      tags:
+        - smart
+        - monitoring
+
     - role: proxmox_root/memory_guard
       tags:
         - memory_guard
